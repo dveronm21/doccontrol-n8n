@@ -1,0 +1,216 @@
+{
+  "meta": {
+    "instanceId": "doccontrol"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Cron 8AM diario",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT d.id, e.razon_social, e.cuit, e.email_contacto, r.nombre AS recurso_nombre, r.tipo AS recurso_tipo, td.nombre AS tipo_documento, td.dias_alerta, d.fecha_vencimiento, (d.fecha_vencimiento - CURRENT_DATE) AS dias_restantes, d.estado FROM documentos d JOIN empresas e ON e.id = d.empresa_id JOIN tipos_documento td ON td.id = d.tipo_documento_id LEFT JOIN recursos r ON r.id = d.recurso_id WHERE d.fecha_vencimiento IS NOT NULL AND (d.fecha_vencimiento - CURRENT_DATE) IN (td.dias_alerta, 15, 7, 3, 1) AND d.estado NOT IN ('vencido', 'rechazado') AND e.estado = 'habilitada' ORDER BY d.fecha_vencimiento ASC",
+        "options": {}
+      },
+      "name": "PostgreSQL - Docs a alertar hoy",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "name": "¿Hay alertas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const docs = $input.all();\nconst criticos = docs.filter(d => d.json.dias_restantes <= 7);\nconst urgentes = docs.filter(d => d.json.dias_restantes > 7 && d.json.dias_restantes <= 15);\nconst proximos = docs.filter(d => d.json.dias_restantes > 15);\n\nconst formatDoc = (d) => `  • ${d.json.tipo_documento}\\n    📋 ${d.json.razon_social}${d.json.recurso_nombre ? ` (${d.json.recurso_nombre})` : ''}\\n    📅 Vence: ${d.json.fecha_vencimiento} — *${d.json.dias_restantes} días*`;\n\nlet mensaje = `🗓 *Reporte Diario de Vencimientos*\\n_${new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}_\\n\\n`;\n\nif (criticos.length > 0) {\n  mensaje += `🔴 *CRÍTICOS (≤7 días) — ${criticos.length} documento${criticos.length > 1 ? 's' : ''}*\\n`;\n  mensaje += criticos.map(formatDoc).join('\\n') + '\\n\\n';\n}\n\nif (urgentes.length > 0) {\n  mensaje += `🟠 *URGENTES (≤15 días) — ${urgentes.length} documento${urgentes.length > 1 ? 's' : ''}*\\n`;\n  mensaje += urgentes.map(formatDoc).join('\\n') + '\\n\\n';\n}\n\nif (proximos.length > 0) {\n  mensaje += `🟡 *PRÓXIMOS — ${proximos.length} documento${proximos.length > 1 ? 's' : ''}*\\n`;\n  mensaje += proximos.map(formatDoc).join('\\n') + '\\n\\n';\n}\n\nmensaje += `\\n👉 Total: *${docs.length} documentos* requieren atención\\n_DocControl — Sistema de Gestión Documental_`;\n\nreturn [{ json: { mensaje, total: docs.length, criticos: criticos.length } }];"
+      },
+      "name": "Armar mensaje Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "credentials",
+        "chatId": "192241673",
+        "text": "={{ $json.mensaje }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Enviar a Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "name": "Mi Bot Telegram"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT marcar_documentos_vencidos() AS cantidad_marcados",
+        "options": {}
+      },
+      "name": "PostgreSQL - Marcar vencidos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const marcados = $input.first().json.cantidad_marcados;\nconsole.log(`[CRON] Alertas enviadas. Documentos marcados como vencidos: ${marcados}`);\nreturn [{ json: { status: 'ok', marcados } }];"
+      },
+      "name": "Log resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Cron 8AM diario": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Docs a alertar hoy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Docs a alertar hoy": {
+      "main": [
+        [
+          {
+            "node": "¿Hay alertas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay alertas?": {
+      "main": [
+        [
+          {
+            "node": "Armar mensaje Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar mensaje Telegram": {
+      "main": [
+        [
+          {
+            "node": "Enviar a Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar a Telegram": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Marcar vencidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Marcar vencidos": {
+      "main": [
+        [
+          {
+            "node": "Log resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-06T00:00:00.000Z",
+  "versionId": "1",
+  "name": "CRON - Alertas Vencimiento Telegram (Diario 8AM)"
+}

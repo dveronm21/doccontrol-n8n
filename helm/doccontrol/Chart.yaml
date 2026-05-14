@@ -1,0 +1,6 @@
+apiVersion: v2
+name: doccontrol
+version: 0.1.0
+description: DocControl stack (n8n + web + postgres + redis + minio + ollama + tika)
+type: application
+appVersion: "1.0.0"

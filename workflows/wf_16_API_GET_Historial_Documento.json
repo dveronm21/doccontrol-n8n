@@ -1,0 +1,97 @@
+{
+  "name": "API - GET Historial Documento",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "historial-documento",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook GET /historial-documento",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "id": "wh-historial"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $input.first().json.query || {};\nconst doc_id = (q.documento_id || '').trim();\nconst empresa_id = (q.empresa_id || '').trim();\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!doc_id && !empresa_id) return [{ json: { valido: false, error: 'documento_id o empresa_id requerido' } }];\nif (doc_id && !uuidRe.test(doc_id)) return [{ json: { valido: false, error: 'documento_id inválido' } }];\nif (empresa_id && !uuidRe.test(empresa_id)) return [{ json: { valido: false, error: 'empresa_id inválido' } }];\nreturn [{ json: { valido: true, doc_id, empresa_id } }];"
+      },
+      "name": "Validar params",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "id": "val-params"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [{"leftValue": "={{ $json.valido }}", "rightValue": true, "operator": {"type": "boolean", "operation": "equals"}}],
+          "combinator": "and",
+          "options": {}
+        }
+      },
+      "name": "Válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "id": "if-valido"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: $('Validar params').item.json.error }) }}",
+        "options": {"responseCode": 400, "responseHeaders": {"entries": [{"name": "Access-Control-Allow-Origin", "value": "*"}]}}
+      },
+      "name": "Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 460],
+      "id": "resp-error"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT h.id, h.estado_anterior, h.estado_nuevo, h.usuario, h.comentario, h.created_at::text, d.archivo_nombre, td.nombre AS tipo_documento, e.razon_social FROM historial_documentos h JOIN documentos d ON d.id = h.documento_id JOIN tipos_documento td ON td.id = d.tipo_documento_id JOIN empresas e ON e.id = d.empresa_id WHERE CASE WHEN '{{ $('Validar params').first().json.doc_id }}' != '' THEN h.documento_id = '{{ $('Validar params').first().json.doc_id }}'::uuid ELSE d.empresa_id = '{{ $('Validar params').first().json.empresa_id }}'::uuid END ORDER BY h.created_at DESC LIMIT 100",
+        "options": {}
+      },
+      "name": "DB Historial",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [900, 300],
+      "id": "db-historial",
+      "credentials": {"postgres": {"id": "jU23dQDvog8hgIN5", "name": "Postgres account"}}
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(r => r.json);\nreturn [{ json: { success: true, total: rows.length, data: rows } }];"
+      },
+      "name": "Formatear",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 300],
+      "id": "formatear"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {"responseHeaders": {"entries": [{"name": "Access-Control-Allow-Origin", "value": "*"}]}}
+      },
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1300, 300],
+      "id": "resp-ok"
+    }
+  ],
+  "connections": {
+    "Webhook GET /historial-documento": {"main": [[{"node": "Validar params", "type": "main", "index": 0}]]},
+    "Validar params": {"main": [[{"node": "Válido?", "type": "main", "index": 0}]]},
+    "Válido?": {"main": [[{"node": "DB Historial", "type": "main", "index": 0}], [{"node": "Error", "type": "main", "index": 0}]]},
+    "DB Historial": {"main": [[{"node": "Formatear", "type": "main", "index": 0}]]},
+    "Formatear": {"main": [[{"node": "Responder", "type": "main", "index": 0}]]}
+  },
+  "settings": {"executionOrder": "v1"}
+}

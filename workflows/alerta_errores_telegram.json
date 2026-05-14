@@ -1,0 +1,51 @@
+{
+  "name": "🚨 Alerta de Errores → Telegram",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const execution = $input.first().json;\n\nconst fecha = new Date().toLocaleString('es-AR', {\n  timeZone: 'America/Argentina/Buenos_Aires'\n});\n\nconst mensaje = [\n  '🚨 *ERROR EN N8N*',\n  '',\n  `📋 *Workflow:* ${execution.workflow?.name || 'Desconocido'}`,\n  `🆔 *Execution ID:* ${execution.id || 'N/A'}`,\n  `⏰ *Fecha:* ${fecha}`,\n  `❌ *Error:* ${execution.lastNodeExecuted || 'N/A'}`,\n  '',\n  `💬 *Mensaje:* ${execution.error?.message || 'Sin detalle'}`,\n  '',\n  '👉 Revisá n8n para más detalles'\n].join('\\n');\n\nreturn [{ json: { mensaje } }];"
+      },
+      "name": "Formatear Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "credentials",
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.mensaje }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Enviar a Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [[{ "node": "Formatear Mensaje", "type": "main", "index": 0 }]]
+    },
+    "Formatear Mensaje": {
+      "main": [[{ "node": "Enviar a Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

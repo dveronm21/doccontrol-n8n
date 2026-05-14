@@ -1,0 +1,80 @@
+{
+  "name": "CRON - Backup PostgreSQL Diario",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "cronExpression", "expression": "0 2 * * *" }] }
+      },
+      "name": "Cron 2AM diario",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT NOW() AS timestamp, current_database() AS db, pg_size_pretty(pg_database_size(current_database())) AS db_size, (SELECT COUNT(*) FROM empresas) AS total_empresas, (SELECT COUNT(*) FROM recursos) AS total_recursos, (SELECT COUNT(*) FROM documentos) AS total_documentos, (SELECT COUNT(*) FROM documentos WHERE estado='aprobado') AS docs_aprobados, (SELECT COUNT(*) FROM documentos WHERE estado='vencido') AS docs_vencidos, (SELECT COUNT(*) FROM documentos WHERE estado='pendiente') AS docs_pendientes, version() AS pg_version",
+        "options": {}
+      },
+      "name": "PostgreSQL - Stats DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT 'empresas' AS tabla, row_to_json(e)::text AS datos FROM empresas e UNION ALL SELECT 'recursos', row_to_json(r)::text FROM recursos r UNION ALL SELECT 'tipos_documento', row_to_json(t)::text FROM tipos_documento t UNION ALL SELECT 'documentos', row_to_json(d)::text FROM documentos d UNION ALL SELECT 'historial_documentos', row_to_json(h)::text FROM historial_documentos h",
+        "options": {}
+      },
+      "name": "PostgreSQL - Export JSON",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const stats = $('PostgreSQL - Stats DB').first().json;\nconst rows  = $('PostgreSQL - Export JSON').all();\n\nconst fecha = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);\n\n// Agrupar por tabla\nconst backup = {};\nrows.forEach(r => {\n  const tabla = r.json.tabla;\n  if (!backup[tabla]) backup[tabla] = [];\n  try { backup[tabla].push(JSON.parse(r.json.datos)); } catch(e) {}\n});\n\nconst resumen = {\n  generado_en: new Date().toISOString(),\n  base_de_datos: stats.db,\n  version_postgres: stats.pg_version?.split(' ').slice(0,2).join(' '),\n  tamanio_db: stats.db_size,\n  totales: {\n    empresas:        stats.total_empresas,\n    recursos:        stats.total_recursos,\n    documentos:      stats.total_documentos,\n    docs_aprobados:  stats.docs_aprobados,\n    docs_vencidos:   stats.docs_vencidos,\n    docs_pendientes: stats.docs_pendientes\n  },\n  tablas: Object.fromEntries(Object.entries(backup).map(([k,v])=>[k, v.length]))\n};\n\nconst contenido = JSON.stringify({ resumen, datos: backup }, null, 2);\n\nreturn [{ json: { resumen, contenido, fecha, nombre_archivo: `backup_doccontrol_${fecha}.json`, bytes: contenido.length } }];"
+      },
+      "name": "Armar backup JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "credentials",
+        "chatId": "192241673",
+        "text": "={{ `✅ *Backup DocControl exitoso*\\n📅 ${new Date().toLocaleDateString('es-AR')} — 02:00 AM\\n\\n📊 *Estado de la base de datos:*\\n🏢 Empresas: ${$json.resumen.totales.empresas}\\n👥 Recursos: ${$json.resumen.totales.recursos}\\n📄 Documentos: ${$json.resumen.totales.documentos}\\n   ✅ Aprobados: ${$json.resumen.totales.docs_aprobados}\\n   ⏳ Pendientes: ${$json.resumen.totales.docs_pendientes}\\n   ⚠️ Vencidos: ${$json.resumen.totales.docs_vencidos}\\n\\n💾 Tamaño DB: ${$json.resumen.tamanio_db}\\n📦 Backup: ${$json.nombre_archivo}\\n📏 Tamaño: ${Math.round($json.bytes/1024)} KB\\n\\n_DocControl — Backup automático diario_` }}",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "name": "Telegram - Reporte backup",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1120, 200],
+      "credentials": { "telegramApi": { "name": "Mi Bot Telegram" } }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO alertas_vencimiento (documento_id, empresa_id, dias_restantes, canal, mensaje, enviado) SELECT d.id, d.empresa_id, (d.fecha_vencimiento - CURRENT_DATE), 'backup_log', 'Backup diario ejecutado correctamente', true FROM documentos d WHERE d.fecha_vencimiento IS NOT NULL AND (d.fecha_vencimiento - CURRENT_DATE) IN (30,15,7,3,1) AND d.estado NOT IN ('vencido','rechazado') LIMIT 0 RETURNING id",
+        "options": {}
+      },
+      "name": "PostgreSQL - Log backup",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1120, 380],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    }
+  ],
+  "connections": {
+    "Cron 2AM diario":          { "main": [[{ "node": "PostgreSQL - Stats DB",     "type": "main", "index": 0 }]] },
+    "PostgreSQL - Stats DB":    { "main": [[{ "node": "PostgreSQL - Export JSON",  "type": "main", "index": 0 }]] },
+    "PostgreSQL - Export JSON": { "main": [[{ "node": "Armar backup JSON",         "type": "main", "index": 0 }]] },
+    "Armar backup JSON":        { "main": [[{ "node": "Telegram - Reporte backup", "type": "main", "index": 0 }, { "node": "PostgreSQL - Log backup", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "instanceId": "doccontrol" }
+}

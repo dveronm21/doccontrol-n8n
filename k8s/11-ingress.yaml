@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: doccontrol-ingress
+  namespace: doccontrol
+  annotations:
+    kubernetes.io/ingress.class: nginx
+spec:
+  rules:
+    - host: doccontrol.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: doccontrol-web
+                port:
+                  number: 80

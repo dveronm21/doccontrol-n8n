@@ -1,0 +1,189 @@
+{
+  "meta": {
+    "instanceId": "doccontrol"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recurso",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook POST /recurso",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "recurso-crear"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body;\nconst errors = [];\nif (!b.empresa_id)    errors.push('empresa_id requerido');\nif (!b.tipo || !['empleado','vehiculo','socio_monotributista'].includes(b.tipo)) errors.push('tipo inválido: empleado | vehiculo | socio_monotributista');\nif (!b.nombre)        errors.push('nombre requerido');\nif (!b.identificador) errors.push('identificador requerido (DNI/CUIL/patente)');\nif (errors.length > 0) return [{ json: { valid: false, errors } }];\nreturn [{ json: { valid: true, data: b } }];"
+      },
+      "name": "Validar recurso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "name": "¿Válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO recursos (empresa_id, tipo, nombre, identificador, cuil, cargo, patente, marca, modelo, anio, condicion_fiscal) VALUES ('{{ $('Validar recurso').item.json.data.empresa_id }}', '{{ $('Validar recurso').item.json.data.tipo }}', '{{ $('Validar recurso').item.json.data.nombre }}', '{{ $('Validar recurso').item.json.data.identificador }}', {{ $('Validar recurso').item.json.data.cuil ? `'${$('Validar recurso').item.json.data.cuil}'` : 'NULL' }}, {{ $('Validar recurso').item.json.data.cargo ? `'${$('Validar recurso').item.json.data.cargo}'` : 'NULL' }}, {{ $('Validar recurso').item.json.data.patente ? `'${$('Validar recurso').item.json.data.patente}'` : 'NULL' }}, {{ $('Validar recurso').item.json.data.marca ? `'${$('Validar recurso').item.json.data.marca}'` : 'NULL' }}, {{ $('Validar recurso').item.json.data.modelo ? `'${$('Validar recurso').item.json.data.modelo}'` : 'NULL' }}, {{ $('Validar recurso').item.json.data.anio || 'NULL' }}, {{ $('Validar recurso').item.json.data.condicion_fiscal ? `'${$('Validar recurso').item.json.data.condicion_fiscal}'` : 'NULL' }}) RETURNING *",
+        "options": {}
+      },
+      "name": "PostgreSQL - Insertar recurso",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Recurso creado', data: $json }) }}",
+        "options": {
+          "responseCode": 201,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder 201",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, errors: $('Validar recurso').item.json.errors }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        900,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook POST /recurso": {
+      "main": [
+        [
+          {
+            "node": "Validar recurso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar recurso": {
+      "main": [
+        [
+          {
+            "node": "¿Válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Válido?": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insertar recurso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Insertar recurso": {
+      "main": [
+        [
+          {
+            "node": "Responder 201",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-06T00:00:00.000Z",
+  "versionId": "1",
+  "name": "API - POST Crear Recurso"
+}

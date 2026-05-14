@@ -1,0 +1,146 @@
+{
+  "name": "API - GET Empresa por ID + Documentos",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "empresa-docs",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook GET /empresa-docs",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "empresa-detalle"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.*, COUNT(d.id) FILTER (WHERE d.estado = 'aprobado') AS docs_aprobados, COUNT(d.id) FILTER (WHERE d.estado = 'presentado') AS docs_pendientes, COUNT(d.id) FILTER (WHERE d.estado = 'vencido') AS docs_vencidos, COUNT(d.id) FILTER (WHERE d.estado = 'rechazado') AS docs_rechazados, COUNT(d.id) AS docs_total, CASE WHEN COUNT(d.id) FILTER (WHERE d.estado NOT IN ('rechazado')) = 0 THEN 0 ELSE ROUND(100.0 * COUNT(d.id) FILTER (WHERE d.estado = 'aprobado') / NULLIF(COUNT(d.id) FILTER (WHERE d.estado NOT IN ('rechazado')), 0), 1) END AS porcentaje_cumplimiento FROM empresas e LEFT JOIN documentos d ON d.empresa_id = e.id WHERE e.id = '{{ $json.query.id }}' GROUP BY e.id",
+        "options": {}
+      },
+      "name": "PostgreSQL - Datos Empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT d.id, d.estado, d.fecha_emision, d.fecha_vencimiento, d.fecha_presentacion, d.fecha_aprobacion, d.archivo_nombre, d.archivo_url, d.archivo_mime, d.archivo_size, d.motivo_rechazo, d.notas, d.created_at, d.updated_at, td.nombre AS tipo_documento_nombre, td.aplica_a, td.tiene_vencimiento, td.es_obligatorio, td.dias_alerta, r.nombre AS recurso_nombre, r.tipo AS recurso_tipo, r.identificador AS recurso_identificador FROM documentos d JOIN tipos_documento td ON td.id = d.tipo_documento_id LEFT JOIN recursos r ON r.id = d.recurso_id WHERE d.empresa_id = '{{ $('Webhook GET /empresa-docs').item.json.query.id }}' ORDER BY td.orden, d.created_at DESC",
+        "options": {}
+      },
+      "name": "PostgreSQL - Documentos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const empresa = $('PostgreSQL - Datos Empresa').first()?.json;\nconst documentos = $input.all().map(d => d.json);\n\nif (!empresa || !empresa.id) {\n  return [{ json: { success: false, error: 'Empresa no encontrada' } }];\n}\n\nconst docsEmpresa  = documentos.filter(d => !d.recurso_nombre);\nconst docsRecursos = {};\ndocumentos.filter(d => d.recurso_nombre).forEach(d => {\n  const key = `${d.recurso_tipo}:${d.recurso_identificador}`;\n  if (!docsRecursos[key]) docsRecursos[key] = { tipo: d.recurso_tipo, nombre: d.recurso_nombre, identificador: d.recurso_identificador, documentos: [] };\n  docsRecursos[key].documentos.push(d);\n});\n\nreturn [{\n  json: {\n    success: true,\n    empresa,\n    documentos_empresa: docsEmpresa,\n    recursos: Object.values(docsRecursos)\n  }\n}];"
+      },
+      "name": "Combinar empresa + docs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder HTTP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook GET /empresa-docs": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Datos Empresa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Datos Empresa": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Documentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Documentos": {
+      "main": [
+        [
+          {
+            "node": "Combinar empresa + docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combinar empresa + docs": {
+      "main": [
+        [
+          {
+            "node": "Responder HTTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "doccontrol"
+  }
+}

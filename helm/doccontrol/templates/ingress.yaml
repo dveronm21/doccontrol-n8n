@@ -1,0 +1,42 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: doccontrol-ingress
+  namespace: {{ include "doccontrol.namespace" . }}
+  annotations:
+    kubernetes.io/ingress.class: {{ .Values.ingress.className | quote }}
+spec:
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.webHost | quote }}
+        {{- if .Values.ingress.n8nEnabled }}
+        - {{ .Values.ingress.n8nHost | quote }}
+        {{- end }}
+      secretName: {{ .Values.ingress.tls.secretName | quote }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.webHost | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: doccontrol-web
+                port:
+                  number: 80
+    {{- if .Values.ingress.n8nEnabled }}
+    - host: {{ .Values.ingress.n8nHost | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: n8n
+                port:
+                  number: {{ .Values.n8n.port }}
+    {{- end }}
+{{- end }}

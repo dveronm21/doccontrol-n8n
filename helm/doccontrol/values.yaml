@@ -1,0 +1,91 @@
+namespace:
+  create: true
+  name: doccontrol
+
+images:
+  n8n: n8nio/n8n:latest
+  postgres: postgres:15-alpine
+  redis: redis:7-alpine
+  minio: minio/minio:latest
+  ollama: ollama/ollama:latest
+  tika: apache/tika:latest
+  doccontrolWeb: doccontrol-web:local
+
+ingress:
+  enabled: true
+  className: nginx
+  webHost: doccontrol.com
+  n8nEnabled: false
+  n8nHost: n8n.example.com
+  tls:
+    enabled: false
+    secretName: doccontrol-tls
+
+n8n:
+  replicas: 1
+  protocol: http
+  port: 5678
+  host: localhost
+  webhookUrl: http://localhost:5678/
+  timezone: America/Argentina/Buenos_Aires
+  config:
+    EXECUTIONS_MODE: regular
+    EXECUTIONS_DATA_SAVE_ON_ERROR: all
+    EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+    EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "true"
+    EXECUTIONS_DATA_PRUNE: "true"
+    EXECUTIONS_DATA_MAX_AGE: "168"
+    N8N_DEFAULT_BINARY_DATA_MODE: filesystem
+    N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    N8N_BASIC_AUTH_ACTIVE: "true"
+    N8N_METRICS: "true"
+    N8N_METRICS_PREFIX: n8n_
+  persistence:
+    dataSize: 5Gi
+    binarySize: 5Gi
+
+n8nWorker:
+  replicas: 1
+
+postgres:
+  db: n8n
+  user: n8n_user
+  persistence:
+    size: 10Gi
+
+redis:
+  replicas: 1
+
+minio:
+  bucket: doccontrol-docs
+  region: us-east-1
+  persistence:
+    size: 50Gi
+  initJob:
+    enabled: true
+    publicRead: true
+
+ollama:
+  replicas: 1
+  model: qwen2.5:7b
+  persistence:
+    size: 20Gi
+
+tika:
+  replicas: 1
+
+doccontrolWeb:
+  replicas: 1
+
+secrets:
+  postgresPassword: "Sistema.2025!"
+  redisPassword: "Sistema.2025!"
+  n8nEncryptionKey: "df37e774f2849f15f9002031c877a4c5"
+  n8nBasicAuthUser: "admin"
+  n8nBasicAuthPassword: "Sistema.2025!"
+  minioRootUser: "doccontrol"
+  minioRootPassword: "Sistema.2025!"
+  minioAccessKey: "doccontrol"
+  minioSecretKey: "DocControl2026!"
+  anthropicApiKey: ""
+  ngrokAuthtoken: ""

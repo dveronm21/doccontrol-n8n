@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "instanceId": "doccontrol"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "empresas",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook GET /empresas",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "empresas-list"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.id, e.razon_social, e.cuit, e.estado, e.email_contacto, e.telefono, e.fecha_alta, COUNT(d.id) FILTER (WHERE d.estado = 'aprobado') AS docs_aprobados, COUNT(d.id) FILTER (WHERE d.estado = 'presentado') AS docs_pendientes, COUNT(d.id) FILTER (WHERE d.estado = 'vencido') AS docs_vencidos, COUNT(d.id) FILTER (WHERE d.estado = 'rechazado') AS docs_rechazados, COUNT(d.id) AS docs_total, CASE WHEN COUNT(d.id) FILTER (WHERE d.estado NOT IN ('rechazado')) = 0 THEN 0 ELSE ROUND(100.0 * COUNT(d.id) FILTER (WHERE d.estado = 'aprobado') / NULLIF(COUNT(d.id) FILTER (WHERE d.estado NOT IN ('rechazado')), 0), 1) END AS porcentaje_cumplimiento FROM empresas e LEFT JOIN documentos d ON d.empresa_id = e.id WHERE e.fecha_baja IS NULL GROUP BY e.id ORDER BY porcentaje_cumplimiento ASC",
+        "options": {}
+      },
+      "name": "PostgreSQL - Listar Empresas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nreturn [{\n  json: {\n    success: true,\n    total: rows.length,\n    data: rows.map(r => r.json)\n  }\n}];"
+      },
+      "name": "Formatear respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder HTTP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook GET /empresas": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Listar Empresas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Listar Empresas": {
+      "main": [
+        [
+          {
+            "node": "Formatear respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder HTTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-06T00:00:00.000Z",
+  "versionId": "1",
+  "name": "API - GET Empresas con Cumplimiento"
+}

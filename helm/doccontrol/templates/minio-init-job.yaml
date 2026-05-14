@@ -1,0 +1,36 @@
+{{- if .Values.minio.initJob.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init
+  namespace: {{ include "doccontrol.namespace" . }}
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: minio/mc:latest
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: doccontrol-secrets
+                  key: MINIO_ROOT_USER
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: doccontrol-secrets
+                  key: MINIO_ROOT_PASSWORD
+            - name: MINIO_BUCKET
+              value: {{ .Values.minio.bucket | quote }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              mc alias set local http://minio:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD;
+              mc mb --ignore-existing local/$MINIO_BUCKET;
+              {{- if .Values.minio.initJob.publicRead }}
+              mc anonymous set download local/$MINIO_BUCKET;
+              {{- end }}
+{{- end }}

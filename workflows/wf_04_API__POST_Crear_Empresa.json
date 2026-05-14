@@ -1,0 +1,193 @@
+{
+  "meta": {
+    "instanceId": "doccontrol"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "empresa",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook POST /empresa",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "empresa-crear"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst errors = [];\n\nif (!body.razon_social || body.razon_social.trim().length < 3) errors.push('razon_social es requerida (mín. 3 caracteres)');\nif (!body.cuit || !/^\\d{2}-\\d{8}-\\d{1}$/.test(body.cuit)) errors.push('cuit inválido. Formato: XX-XXXXXXXX-X');\nif (body.email_contacto && !/^[^@]+@[^@]+\\.[^@]+$/.test(body.email_contacto)) errors.push('email_contacto inválido');\n\nif (errors.length > 0) {\n  return [{ json: { valid: false, errors } }];\n}\n\nreturn [{ json: { valid: true, data: body } }];"
+      },
+      "name": "Validar datos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "name": "¿Datos válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO empresas (razon_social, cuit, estado, email_contacto, telefono, direccion, notas) VALUES ('{{ $('Validar datos').item.json.data.razon_social }}', '{{ $('Validar datos').item.json.data.cuit }}', 'habilitada', {{ $('Validar datos').item.json.data.email_contacto ? `'${$('Validar datos').item.json.data.email_contacto}'` : 'NULL' }}, {{ $('Validar datos').item.json.data.telefono ? `'${$('Validar datos').item.json.data.telefono}'` : 'NULL' }}, {{ $('Validar datos').item.json.data.direccion ? `'${$('Validar datos').item.json.data.direccion}'` : 'NULL' }}, {{ $('Validar datos').item.json.data.notas ? `'${$('Validar datos').item.json.data.notas}'` : 'NULL' }}) RETURNING id, razon_social, cuit, estado, created_at",
+        "options": {}
+      },
+      "name": "PostgreSQL - Insertar empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Empresa creada correctamente', data: $json }) }}",
+        "options": {
+          "responseCode": 201,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder 201 Created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, errors: $('Validar datos').item.json.errors }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder 400 Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        900,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook POST /empresa": {
+      "main": [
+        [
+          {
+            "node": "Validar datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar datos": {
+      "main": [
+        [
+          {
+            "node": "¿Datos válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Datos válidos?": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insertar empresa",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400 Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Insertar empresa": {
+      "main": [
+        [
+          {
+            "node": "Responder 201 Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-06T00:00:00.000Z",
+  "versionId": "1",
+  "name": "API - POST Crear Empresa"
+}

@@ -1,0 +1,130 @@
+{
+  "name": "API - DELETE Empresa",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "empresa-eliminar",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook POST /empresa-eliminar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "empresa-eliminar"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q   = $input.first().json.query || {};\nconst body = $input.first().json.body  || {};\nconst id   = q.id || body.id || '';\n\nif (!id || isNaN(parseInt(id))) {\n  return [{ json: { valid: false, error: 'ID de empresa requerido. Usar: ?id=123' } }];\n}\nreturn [{ json: { valid: true, id: parseInt(id) } }];"
+      },
+      "name": "Validar ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [{ "leftValue": "={{ $json.valid }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        }
+      },
+      "name": "\u00bfID v\u00e1lido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: $('Validar ID').item.json.error }) }}",
+        "options": { "responseCode": 400, "responseHeaders": { "entries": [{ "name": "Access-Control-Allow-Origin", "value": "*" }] } }
+      },
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 460]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, razon_social, cuit FROM empresas WHERE id = {{ $('Validar ID').item.json.id }}",
+        "options": {}
+      },
+      "name": "PostgreSQL - Verificar empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [900, 260],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst row  = rows.length > 0 ? rows[0].json : null;\nconst existe = row && row.id;\nreturn [{ json: { existe, empresa: existe ? row : null } }];"
+      },
+      "name": "Verificar existencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 260]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [{ "leftValue": "={{ $json.existe }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        }
+      },
+      "name": "\u00bfExiste?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1340, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: 'Empresa no encontrada' }) }}",
+        "options": { "responseCode": 404, "responseHeaders": { "entries": [{ "name": "Access-Control-Allow-Origin", "value": "*" }] } }
+      },
+      "name": "Responder no encontrado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1560, 420]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM empresas WHERE id = {{ $('Validar ID').item.json.id }} RETURNING id, razon_social, cuit",
+        "options": {}
+      },
+      "name": "PostgreSQL - Eliminar empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1560, 180],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Empresa eliminada correctamente', empresa: $input.first().json }) }}",
+        "options": { "responseHeaders": { "entries": [{ "name": "Access-Control-Allow-Origin", "value": "*" }, { "name": "Content-Type", "value": "application/json" }] } }
+      },
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1780, 180]
+    }
+  ],
+  "connections": {
+    "Webhook POST /empresa-eliminar": { "main": [[{ "node": "Validar ID",               "type": "main", "index": 0 }]] },
+    "Validar ID":                     { "main": [[{ "node": "\u00bfID v\u00e1lido?",    "type": "main", "index": 0 }]] },
+    "\u00bfID v\u00e1lido?":          { "main": [[{ "node": "PostgreSQL - Verificar empresa", "type": "main", "index": 0 }], [{ "node": "Responder error", "type": "main", "index": 0 }]] },
+    "PostgreSQL - Verificar empresa": { "main": [[{ "node": "Verificar existencia",    "type": "main", "index": 0 }]] },
+    "Verificar existencia":           { "main": [[{ "node": "\u00bfExiste?",            "type": "main", "index": 0 }]] },
+    "\u00bfExiste?":                  { "main": [[{ "node": "PostgreSQL - Eliminar empresa", "type": "main", "index": 0 }], [{ "node": "Responder no encontrado", "type": "main", "index": 0 }]] },
+    "PostgreSQL - Eliminar empresa":  { "main": [[{ "node": "Responder OK",            "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "instanceId": "doccontrol" }
+}

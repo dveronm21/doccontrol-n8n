@@ -1,0 +1,57 @@
+{
+  "name": "API - GET Recursos por Empresa",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "empresa-recursos",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook GET /empresa-recursos",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "empresa-recursos"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r.id, r.tipo, r.nombre, r.identificador, r.cuil, r.cargo, r.patente, r.marca, r.modelo, r.anio, r.condicion_fiscal, r.activo, r.fecha_alta, COUNT(d.id) FILTER (WHERE d.estado='aprobado') AS docs_aprobados, COUNT(d.id) FILTER (WHERE d.estado='pendiente') AS docs_pendientes, COUNT(d.id) FILTER (WHERE d.estado='vencido') AS docs_vencidos, COUNT(d.id) AS docs_total FROM recursos r LEFT JOIN documentos d ON d.recurso_id = r.id WHERE r.empresa_id = '{{ $json.query.id }}' AND r.activo = true GROUP BY r.id ORDER BY r.tipo, r.nombre",
+        "options": {}
+      },
+      "name": "PostgreSQL - Recursos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(r => r.json);\nconst empleados = rows.filter(r => r.tipo === 'empleado');\nconst vehiculos = rows.filter(r => r.tipo === 'vehiculo');\nconst socios    = rows.filter(r => r.tipo === 'socio_monotributista');\nreturn [{ json: { success: true, total: rows.length, empleados, vehiculos, socios } }];"
+      },
+      "name": "Agrupar por tipo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": { "responseHeaders": { "entries": [{ "name": "Access-Control-Allow-Origin", "value": "*" }] } }
+      },
+      "name": "Responder HTTP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Webhook GET /empresa-recursos": { "main": [[{ "node": "PostgreSQL - Recursos", "type": "main", "index": 0 }]] },
+    "PostgreSQL - Recursos":         { "main": [[{ "node": "Agrupar por tipo",      "type": "main", "index": 0 }]] },
+    "Agrupar por tipo":              { "main": [[{ "node": "Responder HTTP",        "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "instanceId": "doccontrol" }
+}

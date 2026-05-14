@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocControl — Portal Contratistas</title>
+<style>
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a;
+  --border: #2e3347; --accent: #5b6ef5; --accent2: #7c3aed;
+  --green: #22c55e; --yellow: #f59e0b; --red: #ef4444; --blue: #3b82f6;
+  --text: #e2e8f0; --muted: #64748b;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Segoe UI',sans-serif; min-height:100vh; }
+
+/* LOGIN */
+.login-wrap { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+.login-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:40px; width:100%; max-width:420px; }
+.login-logo { text-align:center; margin-bottom:32px; }
+.login-logo h1 { font-size:24px; font-weight:700; color:var(--accent); }
+.login-logo p { color:var(--muted); font-size:14px; margin-top:4px; }
+.form-group { margin-bottom:20px; }
+.form-group label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; font-weight:500; text-transform:uppercase; letter-spacing:.5px; }
+.form-group input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px 16px; color:var(--text); font-size:15px; transition:border-color .2s; }
+.form-group input:focus { outline:none; border-color:var(--accent); }
+.btn-primary { width:100%; background:linear-gradient(135deg,var(--accent),var(--accent2)); border:none; border-radius:8px; padding:14px; color:#fff; font-size:15px; font-weight:600; cursor:pointer; transition:opacity .2s; }
+.btn-primary:hover { opacity:.9; }
+.btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+.login-error { background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3); border-radius:8px; padding:12px; color:var(--red); font-size:14px; margin-bottom:16px; display:none; }
+
+/* PORTAL */
+.portal { display:none; max-width:1000px; margin:0 auto; padding:24px 16px; }
+.portal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; flex-wrap:wrap; gap:12px; }
+.portal-header h1 { font-size:22px; font-weight:700; }
+.portal-header .empresa-info { font-size:13px; color:var(--muted); }
+.btn-logout { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 16px; color:var(--muted); font-size:13px; cursor:pointer; }
+.btn-logout:hover { color:var(--text); }
+
+/* RESUMEN */
+.resumen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:28px; }
+.resumen-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center; }
+.resumen-card .num { font-size:28px; font-weight:700; margin-bottom:4px; }
+.resumen-card .lbl { font-size:12px; color:var(--muted); }
+.num.green { color:var(--green); } .num.yellow { color:var(--yellow); }
+.num.red { color:var(--red); } .num.blue { color:var(--blue); }
+
+/* SCORE */
+.score-wrap { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:28px; display:flex; align-items:center; gap:24px; }
+.score-circle { position:relative; width:80px; height:80px; flex-shrink:0; }
+.score-circle svg { transform:rotate(-90deg); }
+.score-circle .score-text { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; }
+.score-info h3 { font-size:16px; font-weight:600; margin-bottom:4px; }
+.score-info p { font-size:13px; color:var(--muted); }
+
+/* TABS */
+.tabs { display:flex; gap:4px; margin-bottom:20px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:4px; }
+.tab { flex:1; text-align:center; padding:10px; border-radius:8px; font-size:13px; font-weight:500; cursor:pointer; color:var(--muted); transition:all .2s; }
+.tab.active { background:var(--accent); color:#fff; }
+
+/* DOCS */
+.doc-section { margin-bottom:24px; }
+.doc-section h3 { font-size:14px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:12px; }
+.doc-item { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:8px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.doc-estado { font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; text-transform:uppercase; white-space:nowrap; }
+.estado-aprobado { background:rgba(34,197,94,.15); color:var(--green); }
+.estado-presentado { background:rgba(245,158,11,.15); color:var(--yellow); }
+.estado-vencido { background:rgba(239,68,68,.15); color:var(--red); }
+.estado-rechazado { background:rgba(239,68,68,.2); color:var(--red); }
+.estado-pendiente { background:rgba(100,116,139,.15); color:var(--muted); }
+.doc-info { flex:1; min-width:180px; }
+.doc-info .nombre { font-size:14px; font-weight:500; }
+.doc-info .meta { font-size:12px; color:var(--muted); margin-top:2px; }
+.doc-rechazo { font-size:12px; color:var(--red); margin-top:4px; }
+.btn-upload { background:var(--accent); border:none; border-radius:8px; padding:8px 14px; color:#fff; font-size:13px; cursor:pointer; white-space:nowrap; }
+.btn-upload:hover { opacity:.9; }
+
+/* FALTANTES */
+.faltante-item { background:rgba(239,68,68,.05); border:1px solid rgba(239,68,68,.2); border-radius:10px; padding:14px 16px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.faltante-item .nombre { font-size:14px; font-weight:500; }
+.faltante-item .badge { font-size:11px; background:rgba(239,68,68,.15); color:var(--red); padding:3px 8px; border-radius:10px; }
+
+/* UPLOAD MODAL */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index:1000; padding:20px; }
+.modal-overlay.show { display:flex; }
+.modal { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:28px; width:100%; max-width:500px; }
+.modal h2 { font-size:18px; font-weight:700; margin-bottom:20px; }
+.modal .form-group { margin-bottom:16px; }
+.modal .form-group select, .modal .form-group input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:11px 14px; color:var(--text); font-size:14px; }
+.drop-zone { border:2px dashed var(--border); border-radius:10px; padding:32px; text-align:center; cursor:pointer; transition:border-color .2s; }
+.drop-zone.dragover, .drop-zone:hover { border-color:var(--accent); }
+.drop-zone .icon { font-size:32px; margin-bottom:8px; }
+.drop-zone p { font-size:13px; color:var(--muted); }
+.drop-zone .file-name { font-size:13px; color:var(--accent); margin-top:8px; font-weight:500; }
+.modal-btns { display:flex; gap:10px; margin-top:20px; }
+.btn-cancel { flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px; color:var(--muted); font-size:14px; cursor:pointer; }
+.btn-submit { flex:2; background:var(--accent); border:none; border-radius:8px; padding:12px; color:#fff; font-size:14px; font-weight:600; cursor:pointer; }
+.btn-submit:disabled { opacity:.5; cursor:not-allowed; }
+.upload-progress { background:var(--surface2); border-radius:8px; padding:12px; margin-top:12px; display:none; }
+.upload-progress .bar-wrap { background:var(--border); border-radius:4px; height:6px; margin-top:8px; overflow:hidden; }
+.upload-progress .bar { background:var(--accent); height:100%; width:0; transition:width .3s; border-radius:4px; }
+.upload-result { padding:12px; border-radius:8px; margin-top:12px; display:none; font-size:13px; }
+.upload-result.success { background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.3); color:var(--green); }
+.upload-result.error { background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3); color:var(--red); }
+
+/* HISTORIAL */
+.historial-item { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:8px; display:flex; gap:12px; align-items:flex-start; }
+.hist-icon { font-size:18px; flex-shrink:0; margin-top:2px; }
+.hist-info .titulo { font-size:14px; font-weight:500; }
+.hist-info .detalle { font-size:12px; color:var(--muted); margin-top:3px; }
+.hist-fecha { font-size:11px; color:var(--muted); margin-top:4px; }
+
+.loading { text-align:center; padding:40px; color:var(--muted); }
+.empty { text-align:center; padding:40px; color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-wrap" id="loginWrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <h1>📋 DocControl</h1>
+      <p>Portal de Contratistas</p>
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <div class="form-group">
+      <label>CUIT de la empresa</label>
+      <input type="text" id="cuitInput" placeholder="20-12345678-9" maxlength="13"
+        oninput="formatCuit(this)" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="btn-primary" id="btnLogin" onclick="doLogin()">Ingresar al portal</button>
+  </div>
+</div>
+
+<!-- PORTAL -->
+<div class="portal" id="portal">
+  <div class="portal-header">
+    <div>
+      <h1 id="portalEmpresaNombre">—</h1>
+      <div class="empresa-info" id="portalEmpresaInfo">—</div>
+    </div>
+    <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+  </div>
+
+  <!-- Score -->
+  <div class="score-wrap">
+    <div class="score-circle">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="34" fill="none" stroke="#2e3347" stroke-width="8"/>
+        <circle id="scoreArc" cx="40" cy="40" r="34" fill="none" stroke="#5b6ef5"
+          stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+      </svg>
+      <div class="score-text" id="scorePct">0%</div>
+    </div>
+    <div class="score-info">
+      <h3 id="scoreLabel">Cargando...</h3>
+      <p id="scoreDesc">Calculando estado documental</p>
+    </div>
+  </div>
+
+  <!-- Resumen -->
+  <div class="resumen-grid">
+    <div class="resumen-card"><div class="num green" id="cntAprobados">0</div><div class="lbl">Aprobados</div></div>
+    <div class="resumen-card"><div class="num yellow" id="cntPendientes">0</div><div class="lbl">Pendientes</div></div>
+    <div class="resumen-card"><div class="num red" id="cntVencidos">0</div><div class="lbl">Vencidos</div></div>
+    <div class="resumen-card"><div class="num red" id="cntRechazados">0</div><div class="lbl">Rechazados</div></div>
+    <div class="resumen-card"><div class="num red" id="cntFaltantes">0</div><div class="lbl">Faltantes</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="setTab('docs',this)">Mis Documentos</div>
+    <div class="tab" onclick="setTab('faltantes',this)">Requeridos</div>
+    <div class="tab" onclick="setTab('historial',this)">Historial</div>
+  </div>
+
+  <!-- Tab: Documentos -->
+  <div id="tabDocs">
+    <div id="docsList"><div class="loading">Cargando documentos...</div></div>
+  </div>
+
+  <!-- Tab: Faltantes -->
+  <div id="tabFaltantes" style="display:none">
+    <div id="faltantesList"><div class="loading">Cargando...</div></div>
+  </div>
+
+  <!-- Tab: Historial -->
+  <div id="tabHistorial" style="display:none">
+    <div id="historialList"><div class="loading">Cargando...</div></div>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal">
+    <h2>📎 Subir Documento</h2>
+    <div class="form-group">
+      <label>Tipo de documento</label>
+      <select id="uploadTipoId"><option value="">Seleccionar...</option></select>
+    </div>
+    <div class="form-group">
+      <label>Fecha de emisión</label>
+      <input type="date" id="uploadFechaEmision">
+    </div>
+    <div class="form-group">
+      <label>Fecha de vencimiento</label>
+      <input type="date" id="uploadFechaVencimiento">
+    </div>
+    <div class="form-group">
+      <label>Archivo (PDF, JPG, PNG — máx 10MB)</label>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()"
+        ondragover="ev.preventDefault();this.classList.add('dragover')"
+        ondragleave="this.classList.remove('dragover')"
+        ondrop="handleDrop(event)">
+        <div class="icon">📄</div>
+        <p>Click o arrastrá el archivo aquí</p>
+        <div class="file-name" id="fileNameLabel"></div>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" style="display:none" onchange="handleFile(this.files[0])">
+    </div>
+    <div class="upload-progress" id="uploadProgress">
+      <span id="uploadProgressMsg">Subiendo...</span>
+      <div class="bar-wrap"><div class="bar" id="uploadBar"></div></div>
+    </div>
+    <div class="upload-result" id="uploadResult"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-submit" id="btnSubmit" onclick="submitUpload()">Subir documento</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
+  ? 'http://localhost:5678/webhook'
+  : window.location.origin + '/webhook';
+
+let sessionData = null;
+let selectedFile = null;
+let uploadTipoNombre = '';
+
+function formatCuit(input) {
+  let v = input.value.replace(/[^0-9]/g,'');
+  if (v.length > 2) v = v.slice(0,2) + '-' + v.slice(2);
+  if (v.length > 11) v = v.slice(0,11) + '-' + v.slice(11);
+  input.value = v.slice(0,13);
+}
+
+async function doLogin() {
+  const cuit = document.getElementById('cuitInput').value.trim();
+  if (!cuit) return;
+  const btn = document.getElementById('btnLogin');
+  const err = document.getElementById('loginError');
+  btn.disabled = true; btn.textContent = 'Verificando...'; err.style.display='none';
+  try {
+    const r = await fetch(API + '/portal-login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ cuit })
+    });
+    const d = await r.json();
+    if (!d.success) throw new Error(d.error || 'CUIT no encontrado');
+    sessionData = d;
+    renderPortal(d);
+  } catch(e) {
+    err.textContent = e.message; err.style.display='block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Ingresar al portal';
+  }
+}
+
+function logout() {
+  sessionData = null;
+  document.getElementById('portal').style.display = 'none';
+  document.getElementById('loginWrap').style.display = 'flex';
+  document.getElementById('cuitInput').value = '';
+}
+
+function renderPortal(d) {
+  document.getElementById('loginWrap').style.display = 'none';
+  document.getElementById('portal').style.display = 'block';
+  document.getElementById('portalEmpresaNombre').textContent = d.empresa.razon_social;
+  document.getElementById('portalEmpresaInfo').textContent =
+    `CUIT ${d.empresa.cuit} · Estado: ${d.empresa.estado.toUpperCase()}${d.empresa.rubro ? ' · ' + d.empresa.rubro : ''}`;
+
+  // Score
+  const p = d.resumen.puntaje;
+  const circ = 2 * Math.PI * 34;
+  document.getElementById('scoreArc').style.strokeDashoffset = circ * (1 - p/100);
+  document.getElementById('scoreArc').style.stroke = p>=80?'#22c55e':p>=50?'#f59e0b':'#ef4444';
+  document.getElementById('scorePct').textContent = p + '%';
+  const labels = [[80,'Cumplimiento bueno','La documentación está mayormente al día.'],
+    [50,'Cumplimiento regular','Hay documentos pendientes de atención.'],
+    [0,'Cumplimiento crítico','Se requieren acciones urgentes.']];
+  const [,lbl,desc] = labels.find(([min]) => p >= min);
+  document.getElementById('scoreLabel').textContent = lbl;
+  document.getElementById('scoreDesc').textContent = desc;
+
+  // Contadores
+  document.getElementById('cntAprobados').textContent = d.resumen.aprobados;
+  document.getElementById('cntPendientes').textContent = d.resumen.pendientes;
+  document.getElementById('cntVencidos').textContent = d.resumen.vencidos;
+  document.getElementById('cntRechazados').textContent = d.resumen.rechazados;
+  document.getElementById('cntFaltantes').textContent = d.faltantes.length;
+
+  renderDocs(d.documentos);
+  renderFaltantes(d.faltantes);
+  loadHistorial();
+  populateTipos(d.faltantes, d.documentos);
+}
+
+function estadoBadge(e) {
+  const map = {aprobado:'✓ Aprobado',presentado:'⏳ Pendiente',vencido:'⚠ Vencido',rechazado:'✗ Rechazado',pendiente:'— Sin subir'};
+  return `<span class="doc-estado estado-${e}">${map[e]||e}</span>`;
+}
+
+function renderDocs(docs) {
+  const el = document.getElementById('docsList');
+  if (!docs.length) { el.innerHTML = '<div class="empty">No hay documentos registrados</div>'; return; }
+  const groups = {};
+  docs.forEach(d => {
+    const k = d.estado; if (!groups[k]) groups[k]=[]; groups[k].push(d);
+  });
+  const order = ['rechazado','vencido','presentado','aprobado'];
+  let html = '';
+  order.forEach(estado => {
+    if (!groups[estado]) return;
+    html += `<div class="doc-section"><h3>${{rechazado:'Rechazados',vencido:'Vencidos',presentado:'En revisión',aprobado:'Aprobados'}[estado]}</h3>`;
+    groups[estado].forEach(d => {
+      const venc = d.fecha_vencimiento ? `Vence: ${d.fecha_vencimiento}` : '';
+      const rec = d.recurso_nombre ? `Recurso: ${d.recurso_nombre}` : '';
+      html += `<div class="doc-item">
+        ${estadoBadge(d.estado)}
+        <div class="doc-info">
+          <div class="nombre">${d.tipo_documento}</div>
+          <div class="meta">${[d.archivo_nombre||'Sin archivo',venc,rec].filter(Boolean).join(' · ')}</div>
+          ${d.motivo_rechazo ? `<div class="doc-rechazo">Motivo: ${d.motivo_rechazo}</div>` : ''}
+        </div>
+        ${['rechazado','vencido','pendiente'].includes(d.estado)?`<button class="btn-upload" onclick="openModal('${d.tipo_documento_id||''}','${d.tipo_documento}')">Resubir</button>`:''}
+      </div>`;
+    });
+    html += '</div>';
+  });
+  el.innerHTML = html;
+}
+
+function renderFaltantes(faltantes) {
+  const el = document.getElementById('faltantesList');
+  if (!faltantes.length) {
+    el.innerHTML = '<div class="empty" style="color:#22c55e">✓ Todos los documentos obligatorios están presentados</div>';
+    return;
+  }
+  el.innerHTML = `<div class="doc-section"><h3>Documentos obligatorios faltantes</h3>` +
+    faltantes.map(f => `<div class="faltante-item">
+      <div class="nombre">⚠ ${f.nombre}</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        ${f.aplica_a_empresa ? '<span class="badge">Empresa</span>' : `<span class="badge">${f.aplica_a}</span>`}
+        <button class="btn-upload" onclick="openModal('${f.id}','${f.nombre}')">Subir</button>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+async function loadHistorial() {
+  if (!sessionData) return;
+  const el = document.getElementById('historialList');
+  el.innerHTML = '<div class="loading">Cargando historial...</div>';
+  try {
+    const r = await fetch(API + `/historial-documento?empresa_id=${sessionData.empresa.id}`);
+    const d = await r.json();
+    if (!d.success || !d.data.length) { el.innerHTML = '<div class="empty">Sin movimientos registrados</div>'; return; }
+    const icons = {aprobado:'✅',rechazado:'❌',vencido:'⚠️',presentado:'📤',pendiente:'📋'};
+    el.innerHTML = d.data.map(h => `
+      <div class="historial-item">
+        <div class="hist-icon">${icons[h.estado_nuevo]||'📋'}</div>
+        <div class="hist-info">
+          <div class="titulo">${h.tipo_documento} — ${h.estado_nuevo.toUpperCase()}</div>
+          <div class="detalle">${h.usuario ? 'Por: ' + h.usuario : ''}${h.comentario ? ' · ' + h.comentario : ''}</div>
+          <div class="hist-fecha">${new Date(h.created_at).toLocaleString('es-AR')}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    el.innerHTML = '<div class="empty">Error cargando historial</div>';
+  }
+}
+
+function setTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tabDocs').style.display = tab==='docs'?'block':'none';
+  document.getElementById('tabFaltantes').style.display = tab==='faltantes'?'block':'none';
+  document.getElementById('tabHistorial').style.display = tab==='historial'?'block':'none';
+}
+
+// UPLOAD
+let uploadTipoIdVal = '';
+function populateTipos(faltantes, docs) {
+  const sel = document.getElementById('uploadTipoId');
+  sel.innerHTML = '<option value="">Seleccionar tipo...</option>';
+  faltantes.forEach(f => sel.innerHTML += `<option value="${f.id}">${f.nombre}</option>`);
+}
+
+function openModal(tipoId, tipoNombre) {
+  uploadTipoIdVal = tipoId;
+  uploadTipoNombre = tipoNombre;
+  const sel = document.getElementById('uploadTipoId');
+  if (tipoId) sel.value = tipoId;
+  selectedFile = null;
+  document.getElementById('fileNameLabel').textContent = '';
+  document.getElementById('uploadResult').style.display = 'none';
+  document.getElementById('uploadProgress').style.display = 'none';
+  document.getElementById('uploadModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('uploadModal').classList.remove('show');
+  selectedFile = null;
+}
+
+function handleFile(file) {
+  if (!file) return;
+  if (file.size > 10*1024*1024) { alert('El archivo supera 10MB'); return; }
+  selectedFile = file;
+  document.getElementById('fileNameLabel').textContent = file.name;
+}
+
+function handleDrop(ev) {
+  ev.preventDefault();
+  document.getElementById('dropZone').classList.remove('dragover');
+  const file = ev.dataTransfer.files[0];
+  if (file) handleFile(file);
+}
+
+async function submitUpload() {
+  const tipoId = document.getElementById('uploadTipoId').value;
+  const fechaEmision = document.getElementById('uploadFechaEmision').value;
+  const fechaVencimiento = document.getElementById('uploadFechaVencimiento').value;
+  if (!tipoId) { alert('Seleccioná el tipo de documento'); return; }
+  if (!selectedFile) { alert('Seleccioná un archivo'); return; }
+
+  const btn = document.getElementById('btnSubmit');
+  const prog = document.getElementById('uploadProgress');
+  const result = document.getElementById('uploadResult');
+  btn.disabled = true; prog.style.display='block'; result.style.display='none';
+  document.getElementById('uploadBar').style.width = '30%';
+  document.getElementById('uploadProgressMsg').textContent = 'Leyendo archivo...';
+
+  try {
+    const b64 = await fileToBase64(selectedFile);
+    document.getElementById('uploadBar').style.width = '60%';
+    document.getElementById('uploadProgressMsg').textContent = 'Subiendo al servidor...';
+
+    const payload = {
+      empresa_id: sessionData.empresa.id,
+      tipo_documento_id: parseInt(tipoId),
+      contenido_base64: b64,
+      nombre_archivo: selectedFile.name,
+      tipo_mime: selectedFile.type,
+      fecha_emision: fechaEmision || null,
+      fecha_vencimiento: fechaVencimiento || null
+    };
+
+    const r = await fetch(API + '/registrar-documento', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    document.getElementById('uploadBar').style.width = '100%';
+
+    if (d.success) {
+      result.className = 'upload-result success';
+      result.textContent = '✓ Documento subido correctamente. Quedará pendiente de revisión.';
+      result.style.display = 'block';
+      setTimeout(() => { closeModal(); doLoginRefresh(); }, 2000);
+    } else {
+      throw new Error(d.error || 'Error al subir');
+    }
+  } catch(e) {
+    result.className = 'upload-result error';
+    result.textContent = '✗ Error: ' + e.message;
+    result.style.display = 'block';
+  } finally {
+    btn.disabled = false; prog.style.display='none';
+  }
+}
+
+async function doLoginRefresh() {
+  const cuit = sessionData.empresa.cuit;
+  const r = await fetch(API + '/portal-login', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ cuit })
+  });
+  const d = await r.json();
+  if (d.success) { sessionData = d; renderPortal(d); }
+}
+
+function fileToBase64(file) {
+  return new Promise((res,rej) => {
+    const reader = new FileReader();
+    reader.onload = e => res(e.target.result.split(',')[1]);
+    reader.onerror = rej;
+    reader.readAsDataURL(file);
+  });
+}
+</script>
+</body>
+</html>

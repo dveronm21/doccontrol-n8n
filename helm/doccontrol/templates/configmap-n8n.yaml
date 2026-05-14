@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: n8n-config
+  namespace: {{ include "doccontrol.namespace" . }}
+data:
+  DB_TYPE: postgresdb
+  DB_POSTGRESDB_HOST: postgres
+  DB_POSTGRESDB_PORT: "5432"
+  DB_POSTGRESDB_DATABASE: {{ .Values.postgres.db | quote }}
+  DB_POSTGRESDB_USER: {{ .Values.postgres.user | quote }}
+  EXECUTIONS_MODE: {{ .Values.n8n.config.EXECUTIONS_MODE | quote }}
+  EXECUTIONS_DATA_SAVE_ON_ERROR: {{ .Values.n8n.config.EXECUTIONS_DATA_SAVE_ON_ERROR | quote }}
+  EXECUTIONS_DATA_SAVE_ON_SUCCESS: {{ .Values.n8n.config.EXECUTIONS_DATA_SAVE_ON_SUCCESS | quote }}
+  EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: {{ .Values.n8n.config.EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS | quote }}
+  EXECUTIONS_DATA_PRUNE: {{ .Values.n8n.config.EXECUTIONS_DATA_PRUNE | quote }}
+  EXECUTIONS_DATA_MAX_AGE: {{ .Values.n8n.config.EXECUTIONS_DATA_MAX_AGE | quote }}
+  N8N_DEFAULT_BINARY_DATA_MODE: {{ .Values.n8n.config.N8N_DEFAULT_BINARY_DATA_MODE | quote }}
+  N8N_BLOCK_ENV_ACCESS_IN_NODE: {{ .Values.n8n.config.N8N_BLOCK_ENV_ACCESS_IN_NODE | quote }}
+  N8N_BASIC_AUTH_ACTIVE: {{ .Values.n8n.config.N8N_BASIC_AUTH_ACTIVE | quote }}
+  MINIO_BUCKET: {{ .Values.minio.bucket | quote }}
+  MINIO_HOST: minio
+  MINIO_PORT: "9000"
+  MINIO_REGION: {{ .Values.minio.region | quote }}
+  N8N_METRICS: {{ .Values.n8n.config.N8N_METRICS | quote }}
+  N8N_METRICS_PREFIX: {{ .Values.n8n.config.N8N_METRICS_PREFIX | quote }}
+  OLLAMA_MODEL: {{ .Values.ollama.model | quote }}
+  GENERIC_TIMEZONE: {{ .Values.n8n.timezone | quote }}
+  TZ: {{ .Values.n8n.timezone | quote }}
+  N8N_HOST: {{ .Values.n8n.host | quote }}
+  N8N_PORT: {{ .Values.n8n.port | quote }}
+  N8N_PROTOCOL: {{ .Values.n8n.protocol | quote }}
+  WEBHOOK_URL: {{ .Values.n8n.webhookUrl | quote }}

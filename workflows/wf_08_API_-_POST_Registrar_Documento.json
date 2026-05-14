@@ -1,0 +1,361 @@
+{
+  "meta": {
+    "instanceId": "doccontrol"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "documento",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook POST /documento",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -992,
+        272
+      ],
+      "webhookId": "documento-registrar",
+      "id": "351e1bfa-e71e-4a35-a8b6-4cf2b943ebe1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body;\nconst errors = [];\nif (!b.tipo_documento_id) errors.push('tipo_documento_id requerido');\nif (!b.empresa_id)        errors.push('empresa_id requerido');\nif (errors.length > 0)   return [{ json: { valid: false, errors } }];\n\n// Parsear fecha si viene como string\nif (b.fecha_vencimiento && typeof b.fecha_vencimiento === 'string') {\n  const d = new Date(b.fecha_vencimiento);\n  if (isNaN(d)) errors.push('fecha_vencimiento invÃ¡lida');\n}\nif (errors.length > 0) return [{ json: { valid: false, errors } }];\nreturn [{ json: { valid: true, data: b } }];"
+      },
+      "name": "Validar documento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        96
+      ],
+      "id": "b410275d-bb86-4c0e-a4d5-3f61771beb8b"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Â¿VÃ¡lido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        96
+      ],
+      "id": "536ab27e-fcb1-4408-bc3a-d78ea18c0082"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO documentos (tipo_documento_id, empresa_id, recurso_id, estado, fecha_emision, fecha_vencimiento, archivo_nombre, archivo_url, archivo_size, archivo_mime, notas) VALUES ({{ $('Preparar upload MinIO').item.json.tipo_documento_id }}, '{{ $('Preparar upload MinIO').item.json.empresa_id }}', {{ $('Preparar upload MinIO').item.json.recurso_id ? `'${$('Preparar upload MinIO').item.json.recurso_id}'` : 'NULL' }}, 'presentado', {{ $('Preparar upload MinIO').item.json.fecha_emision ? `'${$('Preparar upload MinIO').item.json.fecha_emision}'` : 'NULL' }}, {{ $('Preparar upload MinIO').item.json.fecha_vencimiento ? `'${$('Preparar upload MinIO').item.json.fecha_vencimiento}'` : 'NULL' }}, {{ $('Preparar upload MinIO').item.json.archivo_nombre ? `'${$('Preparar upload MinIO').item.json.archivo_nombre}'` : 'NULL' }}, {{ $('Preparar upload MinIO').item.json.archivo_url ? `'${$('Preparar upload MinIO').item.json.archivo_url}'` : 'NULL' }}, {{ ($('Preparar upload MinIO').item.json.archivo_size !== null && $('Preparar upload MinIO').item.json.archivo_size !== undefined) ? $('Preparar upload MinIO').item.json.archivo_size : 'NULL' }}, {{ $('Preparar upload MinIO').item.json.archivo_mime ? `'${$('Preparar upload MinIO').item.json.archivo_mime}'` : 'NULL' }}, {{ $('Preparar upload MinIO').item.json.notas ? `'${$('Preparar upload MinIO').item.json.notas}'` : 'NULL' }}) RETURNING id, tipo_documento_id, empresa_id, estado, fecha_vencimiento, archivo_url, archivo_mime, archivo_size, created_at",
+        "options": {}
+      },
+      "name": "PostgreSQL - Insertar documento",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        80
+      ],
+      "id": "7862c7c5-2e46-4f12-96c0-2a5150f00874",
+      "credentials": {
+        "postgres": {
+          "id": "jU23dQDvog8hgIN5",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO historial_documentos (documento_id, estado_anterior, estado_nuevo, usuario, comentario) VALUES ('{{ $json.id }}', NULL, 'presentado', 'sistema', 'Documento registrado via API')",
+        "options": {}
+      },
+      "name": "PostgreSQL - Historial",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        80
+      ],
+      "id": "4acc2e96-d088-434b-b594-9bc13b676502",
+      "credentials": {
+        "postgres": {
+          "id": "jU23dQDvog8hgIN5",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, message: 'Documento registrado. Estado: presentado (pendiente de auditorÃ­a)', data: $('PostgreSQL - Insertar documento').item.json }) }}",
+        "options": {
+          "responseCode": 201,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder 201",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        176,
+        80
+      ],
+      "id": "a3ac77e2-eedc-4bfa-9554-6911bd5f127c"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, errors: $('Validar documento').item.json.errors }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        448
+      ],
+      "id": "f2c6eeb4-a990-4bc9-b53e-2a75a3ab8224"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst b = $('Validar').first().json.data;\nconst BUCKET   = process.env.MINIO_BUCKET  || 'doccontrol-docs';\nconst ACCESS   = process.env.MINIO_ACCESS_KEY || 'doccontrol';\nconst SECRET   = process.env.MINIO_SECRET_KEY || 'DocControl2026!';\nconst HOST     = process.env.MINIO_HOST    || 'doccontrol_minio';\nconst PORT     = process.env.MINIO_PORT    || '9000';\nconst REGION   = process.env.MINIO_REGION  || 'us-east-1';\n\nconst rawB64 = b.contenido_base64 || '';\nconst fileBuffer = Buffer.from(rawB64, 'base64');\nconst ext  = (b.nombre_archivo || 'doc').split('.').pop();\nconst key  = `${b.empresa_id}/${Date.now()}_${(b.nombre_archivo||'doc').replace(/[^a-zA-Z0-9._-]/g,'_')}`;\nconst mime = b.tipo_mime || 'application/octet-stream';\n\n// AWS Signature V4\nconst now = new Date();\nconst pad = n => n.toString().padStart(2,'0');\nconst amzDate = now.getUTCFullYear()\n  + pad(now.getUTCMonth()+1) + pad(now.getUTCDate())\n  + 'T' + pad(now.getUTCHours()) + pad(now.getUTCMinutes()) + pad(now.getUTCSeconds()) + 'Z';\nconst dateStamp = amzDate.slice(0,8);\n\nconst payloadHash = crypto.createHash('sha256').update(fileBuffer).digest('hex');\nconst canonHeaders = `content-type:${mime}\\nhost:${HOST}:${PORT}\\nx-amz-content-sha256:${payloadHash}\\nx-amz-date:${amzDate}\\n`;\nconst signedHeaders = 'content-type;host;x-amz-content-sha256;x-amz-date';\nconst canonReq = `PUT\\n/${BUCKET}/${key}\\n\\n${canonHeaders}\\n${signedHeaders}\\n${payloadHash}`;\n\nconst credScope = `${dateStamp}/${REGION}/s3/aws4_request`;\nconst sts = `AWS4-HMAC-SHA256\\n${amzDate}\\n${credScope}\\n` + crypto.createHash('sha256').update(canonReq).digest('hex');\nconst hmac = (k,d) => crypto.createHmac('sha256', k).update(d).digest();\nconst sigKey = hmac(hmac(hmac(hmac('AWS4'+SECRET, dateStamp), REGION), 's3'), 'aws4_request');\nconst sig = crypto.createHmac('sha256', sigKey).update(sts).digest('hex');\n\nconst auth = `AWS4-HMAC-SHA256 Credential=${ACCESS}/${credScope}, SignedHeaders=${signedHeaders}, Signature=${sig}`;\nconst url = `http://${HOST}:${PORT}/${BUCKET}/${key}`;\n\nreturn [{\n  json: {\n    tipo_documento_id: b.tipo_documento_id,\n    empresa_id: b.empresa_id,\n    recurso_id: b.recurso_id || null,\n    fecha_emision: b.fecha_emision || null,\n    fecha_vencimiento: b.fecha_vencimiento || null,\n    notas: b.notas || null,\n    archivo_nombre: b.nombre_archivo,\n    archivo_url: url,\n    archivo_size: fileBuffer.length,\n    archivo_mime: mime,\n    minio_endpoint: url,\n    minio_headers: { authorization: auth, 'x-amz-date': amzDate, 'x-amz-content-sha256': payloadHash }\n  },\n  binary: {\n    data: { data: fileBuffer, mimeType: mime, fileName: b.nombre_archivo || 'documento' }\n  }\n}];"
+      },
+      "name": "Preparar upload MinIO",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        288
+      ],
+      "id": "86d403a4-c105-4c1c-ac60-513aa7ba66fc"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.minio_endpoint }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $json.minio_headers.authorization }}"
+            },
+            {
+              "name": "x-amz-date",
+              "value": "={{ $json.minio_headers['x-amz-date'] }}"
+            },
+            {
+              "name": "x-amz-content-sha256",
+              "value": "={{ $json.minio_headers['x-amz-content-sha256'] }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "={{ $json.archivo_mime }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "MinIO ? Subir archivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        224,
+        304
+      ],
+      "id": "38a83a66-3a31-443c-9546-224dbfbb0306"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.skip_upload }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "?Tiene archivo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        288
+      ],
+      "id": "464c559a-61fe-46b1-a29d-6cc8d91a5d16"
+    }
+  ],
+  "connections": {
+    "Webhook POST /documento": {
+      "main": [
+        [
+          {
+            "node": "Validar documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar documento": {
+      "main": [
+        [
+          {
+            "node": "¿Válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Válido?": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insertar documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Insertar documento": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Historial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Historial": {
+      "main": [
+        [
+          {
+            "node": "Responder 201",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "?V?lido?": {
+      "main": [
+        [
+          {
+            "node": "Preparar upload MinIO",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Preparar upload MinIO": {
+      "main": [
+        [
+          {
+            "node": "?Tiene archivo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MinIO ? Subir archivo": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insertar documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "?Tiene archivo?": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Insertar documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MinIO ? Subir archivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-06T00:00:00.000Z",
+  "versionId": "1",
+  "name": "API - POST Registrar Documento"
+}

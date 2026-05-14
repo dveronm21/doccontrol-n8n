@@ -1,0 +1,2751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DocControl — Gestión Documental</title>
+<style>
+  :root {
+    --bg:       #080f1a;
+    --bg2:      #0f172a;
+    --bg3:      rgba(255,255,255,0.07);
+    --border:   rgba(255,255,255,0.18);
+    --text:     #f1f5f9;
+    --text2:    rgba(255,255,255,0.80);
+    --text3:    rgba(255,255,255,0.50);
+    --blue:     #3b82f6;
+    --green:    #4ade80;
+    --yellow:   #fbbf24;
+    --orange:   #fb923c;
+    --red:      #f87171;
+    --purple:   #a78bfa;
+    --cyan:     #22d3ee;
+    --radius:   12px;
+    --font:     'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  /* ── LOGIN ─────────────────────────────────────────────── */
+  #login-screen {
+    position: fixed; inset: 0; z-index: 9000;
+    background: #080f1a;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #login-screen.hidden { display: none; }
+  .login-card {
+    background: #0f172a; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px; padding: 44px 40px; width: 100%; max-width: 420px;
+  }
+  .login-logo { text-align: center; margin-bottom: 32px; }
+  .login-logo-icon {
+    width: 56px; height: 56px; background: linear-gradient(135deg,#3b82f6,#1d4ed8);
+    border-radius: 16px; display: flex; align-items: center; justify-content: center;
+    font-size: 28px; margin: 0 auto 14px;
+  }
+  .login-title { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+  .login-sub { font-size: 13px; color: var(--text3); margin-top: 4px; }
+  .login-error {
+    background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+    color: var(--red); padding: 10px 14px; border-radius: 8px; font-size: 13px;
+    margin-bottom: 16px; display: none;
+  }
+  .login-error.visible { display: block; }
+  .login-btn {
+    width: 100%; padding: 12px; border-radius: 10px; border: none;
+    background: linear-gradient(135deg,#3b82f6,#1d4ed8); color: #fff;
+    font-weight: 700; font-size: 14px; cursor: pointer; margin-top: 8px; transition: opacity 0.2s;
+  }
+  .login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .login-demo { margin-top: 20px; padding: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; }
+  .login-demo-title { font-size: 11px; color: var(--text3); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .login-demo-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); padding: 3px 0; }
+  .login-demo-row span:first-child { color: var(--text2); }
+
+  /* ── QR VIEW ────────────────────────────────────────────── */
+  #qr-screen {
+    position: fixed; inset: 0; z-index: 8500;
+    background: #080f1a;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  #qr-screen.hidden { display: none; }
+  .qr-card {
+    background: #0f172a; border: 1px solid var(--border);
+    border-radius: 20px; padding: 28px; width: 100%; max-width: 560px;
+  }
+  .qr-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .qr-status { font-size: 12px; color: var(--text3); margin-top: 6px; }
+  .qr-grid { display: flex; gap: 20px; margin-top: 16px; flex-wrap: wrap; }
+  .qr-img-box {
+    width: 190px; height: 190px; border-radius: 14px;
+    border: 1px dashed var(--border); background: rgba(255,255,255,0.03);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .qr-img-box img { width: 170px; height: 170px; }
+  .qr-meta { flex: 1; min-width: 220px; font-size: 13px; color: var(--text2); line-height: 1.4; }
+  .qr-meta strong { color: var(--text); }
+  .qr-link { font-size: 12px; color: var(--text3); word-break: break-all; margin-top: 10px; }
+
+  /* ── HEADER ────────────────────────────────────────────── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,15,26,0.96); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px; height: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 34px; height: 34px; background: linear-gradient(135deg,#3b82f6,#1d4ed8);
+    border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+  .logo-name { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; }
+  .logo-sub  { font-size: 10px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+  .tabbar { display: flex; gap: 4px; background: var(--bg3); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+  .tab { padding: 7px 18px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.2s; background: transparent; color: var(--text2); }
+  .tab.active { background: rgba(59,130,246,0.9); color: #fff; }
+  .tab.hidden { display: none; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .badge-critico { background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.3); border-radius: 8px; padding: 5px 12px; font-size: 12px; font-weight: 700; color: var(--red); }
+  .btn-refresh { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; color: var(--text2); cursor: pointer; padding: 6px 12px; font-size: 14px; }
+
+  /* ── USER DROPDOWN ─────────────────────────────────────── */
+  .user-dropdown { position: relative; }
+  .user-dropdown-btn {
+    display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 30px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .user-dropdown-btn:hover { border-color: rgba(255,255,255,0.2); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .user-dropdown-name { font-size: 13px; font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dropdown-caret { font-size: 10px; color: var(--text3); }
+  .dropdown-menu {
+    position: absolute; right: 0; top: calc(100% + 8px);
+    background: #0f172a; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; min-width: 220px; padding: 8px; z-index: 300;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    display: none;
+  }
+  .dropdown-menu.open { display: block; }
+  .dropdown-user-info { padding: 10px 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 6px; }
+  .dropdown-user-name { font-size: 14px; font-weight: 700; }
+  .dropdown-user-email { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .dropdown-role-badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 6px; }
+  .dropdown-item { padding: 9px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 10px; color: var(--text2); transition: all 0.1s; }
+  .dropdown-item:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+  .dropdown-item.danger:hover { background: rgba(248,113,113,0.1); color: var(--red); }
+  .dropdown-sep { height: 1px; background: rgba(255,255,255,0.08); margin: 4px 0; }
+
+  /* ── MAIN ──────────────────────────────────────────────── */
+  main { max-width: 1300px; margin: 0 auto; padding: 32px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 6px; }
+  .subtitle { color: var(--text2); font-size: 13px; margin-bottom: 28px; }
+
+  /* ── STAT CARDS ────────────────────────────────────────── */
+  .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 24px; }
+  .stats-grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; display: flex; align-items: center; gap: 16px; }
+  .stat-icon { width: 46px; height: 46px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; }
+  .stat-value { font-size: 26px; font-weight: 800; font-family: monospace; line-height: 1; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+  .stat-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* ── CARDS ─────────────────────────────────────────────── */
+  .card { background: var(--bg3); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
+  .card-title { font-size: 15px; font-weight: 700; color: var(--text2); margin-bottom: 18px; }
+
+  /* ── BAR ───────────────────────────────────────────────── */
+  .bar-row { display: grid; grid-template-columns: 220px 1fr 58px; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .bar-label { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { height: 9px; border-radius: 99px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 99px; transition: width 1s ease; }
+  .bar-pct   { font-size: 12px; font-weight: 700; font-family: monospace; text-align: right; }
+
+  /* ── TABLE EMPRESAS ────────────────────────────────────── */
+  .table-header { display: grid; grid-template-columns: 1fr 110px 170px 130px 36px; gap: 16px; padding: 6px 18px 10px; }
+  .th { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .empresa-row { display: grid; grid-template-columns: 1fr 110px 170px 130px 36px; gap: 16px; align-items: center; padding: 14px 18px; border-radius: 10px; cursor: pointer; transition: all 0.15s; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px; }
+  .empresa-row:hover { background: rgba(255,255,255,0.06); }
+  .btn-eliminar-empresa { background: none; border: 1px solid rgba(248,113,113,0.3); color: #f87171; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .btn-eliminar-empresa:hover { background: rgba(248,113,113,0.15); border-color: #f87171; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: #1e293b; border: 1px solid rgba(74,222,128,0.3); color: #4ade80; padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; z-index: 9999; animation: slideUp 0.2s ease; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  @keyframes slideUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .empresa-name { font-weight: 700; font-size: 14px; }
+  .empresa-cuit { font-size: 11px; color: var(--text3); font-family: monospace; margin-top: 2px; }
+  .empresa-email { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .docs-summary { display: flex; flex-direction: column; gap: 2px; }
+  .ds { font-size: 11px; }
+
+  /* ── BADGES ────────────────────────────────────────────── */
+  .badge { font-size: 10px; font-weight: 800; padding: 3px 10px; border-radius: 20px; white-space: nowrap; letter-spacing: 0.05em; }
+
+  /* ── FILTROS ───────────────────────────────────────────── */
+  .filtros { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .search-input { flex: 1; min-width: 200px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: var(--text); font-size: 13px; outline: none; }
+  .filter-btn { padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg3); color: var(--text2); font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.15s; }
+  .filter-btn.active { background: rgba(59,130,246,0.3); color: #60a5fa; border-color: rgba(59,130,246,0.4); }
+
+  /* ── VENCIMIENTO ROW ───────────────────────────────────── */
+  .venc-row { display: grid; grid-template-columns: 1fr 160px 95px 90px; gap: 16px; align-items: center; padding: 12px 18px; border-radius: 10px; margin-bottom: 8px; }
+
+  /* ── MODAL ─────────────────────────────────────────────── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 24px; }
+  .modal-overlay.hidden { display: none; }
+  .modal { background: var(--bg2); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 32px; width: 100%; max-height: 88vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+  .modal-close { background: rgba(255,255,255,0.08); border: none; border-radius: 8px; color: var(--text2); cursor: pointer; padding: 6px 12px; font-size: 16px; }
+  .modal-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .kpi-box { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 16px; }
+
+  /* ── FORM ──────────────────────────────────────────────── */
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 12px; color: var(--text2); font-weight: 600; margin-bottom: 6px; display: block; text-transform: uppercase; letter-spacing: 0.05em; }
+  .form-input, .form-select { width: 100%; padding: 11px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.09); color: var(--text); font-size: 13px; outline: none; font-family: var(--font); transition: border-color 0.2s, background 0.2s; }
+  .form-input:focus, .form-select:focus { border-color: rgba(59,130,246,0.7); background: rgba(255,255,255,0.12); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+  .form-input[readonly] { opacity: 0.6; cursor: not-allowed; }
+  .form-select option { background: #1e293b; }
+  .form-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn { padding: 10px 20px; border-radius: 9px; border: none; font-weight: 700; cursor: pointer; font-size: 13px; transition: all 0.15s; }
+  .btn-primary { background: linear-gradient(135deg,#3b82f6,#1d4ed8); color: #fff; }
+  .btn-primary:disabled { background: rgba(59,130,246,0.4); cursor: not-allowed; }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text2); }
+  .btn-ghost { background: rgba(255,255,255,0.06); color: var(--text2); }
+  .btn-green { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+  .btn-red   { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+  .btn-blue  { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+  .btn-row { display: flex; gap: 10px; margin-top: 20px; }
+  .hidden { display: none !important; }
+
+  /* ── AFIP PANEL ────────────────────────────────────────── */
+  .afip-panel { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .afip-field { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; }
+  .afip-field:last-child { border-bottom: none; }
+  .afip-key { color: var(--text2); }
+  .afip-val { color: var(--text); font-weight: 600; }
+
+  /* ── MODAL TABS ────────────────────────────────────────── */
+  .modal-tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--bg3); padding: 4px; border-radius: 9px; flex-wrap: wrap; }
+  .modal-tab { flex: 1; padding: 7px; border-radius: 7px; border: none; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s; background: transparent; color: var(--text2); text-align: center; }
+  .modal-tab.active { background: rgba(59,130,246,0.8); color: #fff; }
+  .modal-tab-content { display: none; }
+  .modal-tab-content.active { display: block; }
+
+  /* ── DOC ROW ───────────────────────────────────────────── */
+  .doc-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 6px; }
+  .doc-name { font-size: 13px; }
+  .doc-meta { display: flex; gap: 10px; align-items: center; }
+  .doc-date { font-size: 11px; color: var(--text3); font-family: monospace; }
+
+  /* ── RECURSO ROW ───────────────────────────────────────── */
+  .recurso-item { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+  .recurso-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .recurso-name { font-size: 14px; font-weight: 700; }
+  .recurso-id { font-size: 11px; color: var(--text3); font-family: monospace; }
+
+  /* ── USERS PAGE ────────────────────────────────────────── */
+  .user-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px; transition: all 0.15s; }
+  .user-row:hover { background: rgba(255,255,255,0.05); }
+  .user-row.inactive { opacity: 0.45; }
+  .user-info { display: flex; align-items: center; gap: 14px; }
+  .user-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; }
+  .user-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* ── PROFILE PAGE ──────────────────────────────────────── */
+  .profile-grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; }
+  .profile-sidebar { background: var(--bg3); border: 1px solid var(--border); border-radius: 16px; padding: 28px; text-align: center; }
+  .profile-avatar-big { width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; margin: 0 auto 14px; }
+  .profile-name-big { font-size: 18px; font-weight: 800; }
+  .profile-email-small { font-size: 12px; color: var(--text3); margin-top: 4px; margin-bottom: 12px; }
+  .profile-role-badge { font-size: 11px; font-weight: 700; padding: 4px 14px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.06em; display: inline-block; }
+  .profile-stat { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 12px 16px; margin-top: 12px; text-align: left; }
+  .profile-stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; }
+  .profile-stat-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .profile-section { background: var(--bg3); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 16px; }
+  .profile-section-title { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 18px; }
+  .pref-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .pref-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .pref-label { font-size: 14px; font-weight: 600; }
+  .pref-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .toggle { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0; background: rgba(255,255,255,0.1); border-radius: 24px; cursor: pointer; transition: 0.3s;
+  }
+  .toggle-slider:before { content:''; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:0.3s; }
+  .toggle input:checked + .toggle-slider { background: #3b82f6; }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(18px); }
+  .pass-strength { height: 4px; border-radius: 2px; margin-top: 6px; transition: all 0.3s; }
+
+  /* ── SPINNER / EMPTY / ERROR ───────────────────────────── */
+  .spinner { display: flex; align-items: center; justify-content: center; padding: 48px; }
+  .spin { width: 30px; height: 30px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { text-align: center; padding: 40px; color: var(--text3); font-size: 13px; }
+  .empty-icon { font-size: 36px; margin-bottom: 10px; }
+  .error-banner { padding: 14px 18px; border-radius: 10px; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red); font-size: 13px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .success-banner { padding: 14px 18px; border-radius: 10px; background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3); color: var(--green); font-size: 13px; margin-bottom: 16px; }
+  .info-box { padding: 14px 18px; border-radius: 10px; background: rgba(59,130,246,0.07); border: 1px solid rgba(59,130,246,0.2); font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 14px; }
+  .info-box strong { color: #60a5fa; display: block; margin-bottom: 4px; font-size: 13px; }
+  .warn-box { padding: 14px 18px; border-radius: 10px; background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.2); font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 14px; }
+  .warn-box strong { color: var(--yellow); display: block; margin-bottom: 4px; }
+
+  /* ── SECTION HEADER ────────────────────────────────────── */
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* ── UPLOAD ZONE ───────────────────────────────────────── */
+  .upload-zone { border: 2px dashed rgba(59,130,246,0.55); border-radius: 10px; padding: 28px; text-align: center; cursor: pointer; transition: all 0.2s; background: rgba(59,130,246,0.08); }
+  .upload-zone:hover { border-color: rgba(59,130,246,0.85); background: rgba(59,130,246,0.14); transform: scale(1.01); }
+  .upload-zone.has-file { border-color: rgba(74,222,128,0.6); background: rgba(74,222,128,0.08); }
+  .upload-zone input { display: none; }
+  .upload-icon { font-size: 32px; margin-bottom: 10px; }
+  .upload-text { font-size: 13px; font-weight: 600; color: var(--text); }
+  .upload-sub  { font-size: 12px; color: var(--text2); margin-top: 5px; }
+
+  /* ── ROLE COLORS ───────────────────────────────────────── */
+  .role-admin       { color: #3b82f6; background: rgba(59,130,246,0.12);  border: 1px solid rgba(59,130,246,0.3); }
+  .role-auditor     { color: #a78bfa; background: rgba(167,139,250,0.12); border: 1px solid rgba(167,139,250,0.3); }
+  .role-visualizador{ color: #22d3ee; background: rgba(34,211,238,0.12);  border: 1px solid rgba(34,211,238,0.3); }
+  .role-empresa     { color: #4ade80; background: rgba(74,222,128,0.12);  border: 1px solid rgba(74,222,128,0.3); }
+
+  /* ── SCROLLBAR ─────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+  @media (max-width: 900px) {
+    .profile-grid { grid-template-columns: 1fr; }
+    .tabbar { gap: 2px; }
+    .tab { padding: 7px 10px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     LOGIN SCREEN
+══════════════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">⚡</div>
+      <div class="login-title">DocControl</div>
+      <div class="login-sub">Gestión Documental — Ingresá con tu cuenta</div>
+    </div>
+    <div id="login-error" class="login-error"></div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input type="email" class="form-input" id="login-email" placeholder="usuario@empresa.com" autocomplete="email" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input type="password" class="form-input" id="login-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Ingresar</button>
+    <div class="login-demo">
+      <div class="login-demo-title">Cuentas de demo</div>
+      <div class="login-demo-row"><span>admin@doccontrol.com</span><span>admin2025</span></div>
+      <div class="login-demo-row"><span>auditor@doccontrol.com</span><span>auditor2025</span></div>
+      <div class="login-demo-row"><span>vista@doccontrol.com</span><span>vista2025</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- QR SCREEN -->
+<div id="qr-screen" class="hidden">
+  <div class="qr-card">
+    <div class="qr-title">Validación de Recurso</div>
+    <div class="qr-status" id="qr-status">Cargando información...</div>
+    <div class="qr-grid">
+      <div class="qr-img-box">
+        <img id="qr-img-view" alt="QR" />
+      </div>
+      <div class="qr-meta" id="qr-meta">—</div>
+    </div>
+    <div class="qr-link" id="qr-link"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn btn-secondary" style="flex:1" onclick="window.location.href='/'">Ir al panel</button>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-name">DocControl</div>
+      <div class="logo-sub">Gestión Documental</div>
+    </div>
+  </div>
+  <div class="tabbar">
+    <button class="tab active" data-page="dashboard"    onclick="goTo('dashboard')">Dashboard</button>
+    <button class="tab"        data-page="empresas"     onclick="goTo('empresas')">Empresas</button>
+    <button class="tab"        data-page="vencimientos" onclick="goTo('vencimientos')">Vencimientos</button>
+    <button class="tab"        data-page="afip"         onclick="goTo('afip')">AFIP</button>
+    <button class="tab"        data-page="usuarios"     id="tab-usuarios" onclick="goTo('usuarios')">Usuarios</button>
+    <button class="tab"        data-page="reglas"       id="tab-reglas" onclick="goTo('reglas')">Reglas</button>
+  </div>
+  <div class="header-right">
+    <span class="badge-critico hidden" id="badge-critico"></span>
+    <button class="btn-refresh" onclick="refreshAll()" title="Actualizar datos">↻</button>
+    <div class="user-dropdown">
+      <div class="user-dropdown-btn" onclick="toggleDropdown()">
+        <div class="avatar" id="hdr-avatar"></div>
+        <span class="user-dropdown-name" id="hdr-name"></span>
+        <span class="dropdown-caret">▼</span>
+      </div>
+      <div class="dropdown-menu" id="dropdown-menu">
+        <div class="dropdown-user-info">
+          <div class="dropdown-user-name" id="dd-nombre"></div>
+          <div class="dropdown-user-email" id="dd-email"></div>
+          <span class="dropdown-role-badge" id="dd-role-badge"></span>
+        </div>
+        <div class="dropdown-item" onclick="goTo('perfil');closeDropdown()">👤 Mi Perfil</div>
+        <div class="dropdown-sep"></div>
+        <div class="dropdown-item danger" onclick="doLogout()">→ Cerrar Sesión</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ══════════════════════════════════════════════════════════
+     DASHBOARD
+══════════════════════════════════════════════════════════ -->
+<div class="page active" id="page-dashboard">
+  <h1>Resumen General</h1>
+  <p class="subtitle" id="fecha-hoy"></p>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(59,130,246,0.15)">🏢</div><div><div class="stat-value" style="color:#3b82f6" id="ds-empresas">…</div><div class="stat-label">Empresas</div><div class="stat-sub" id="ds-habilitadas"></div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(74,222,128,0.15)">📈</div><div><div class="stat-value" id="ds-cumplimiento" style="color:#4ade80">…</div><div class="stat-label">Cumplimiento prom.</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(248,113,113,0.15)">⚠️</div><div><div class="stat-value" style="color:#f87171" id="ds-vencidos">…</div><div class="stat-label">Docs vencidos</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(251,146,60,0.15)">🔔</div><div><div class="stat-value" style="color:#fb923c" id="ds-criticos">…</div><div class="stat-label">Alertas críticas</div><div class="stat-sub">≤7 días</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Cumplimiento por empresa</div>
+    <div id="barras-cumplimiento"><div class="spinner"><div class="spin"></div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">⏰ Próximos vencimientos (30 días)</div>
+    <div id="dash-vencimientos"><div class="spinner"><div class="spin"></div></div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     EMPRESAS
+══════════════════════════════════════════════════════════ -->
+<div class="page" id="page-empresas">
+  <div class="section-header">
+    <div><h1>Empresas</h1><p class="subtitle" id="empresas-count">Cargando…</p></div>
+    <button class="btn btn-primary" id="btn-nueva-empresa" onclick="abrirModalEmpresa()">+ Nueva Empresa</button>
+  </div>
+  <div class="filtros">
+    <input type="text" class="search-input" id="search-empresa" placeholder="🔍  Buscar por razón social o CUIT…" oninput="filtrarEmpresas()">
+    <button class="filter-btn active" data-f="todos" onclick="setFiltro(this)">Todos</button>
+    <button class="filter-btn" data-f="habilitada" onclick="setFiltro(this)">Habilitada</button>
+    <button class="filter-btn" data-f="suspendida" onclick="setFiltro(this)">Suspendida</button>
+    <button class="filter-btn" data-f="inhabilitada" onclick="setFiltro(this)">Inhabilitada</button>
+  </div>
+  <div class="table-header">
+    <div class="th">Empresa</div><div class="th">Cumplimiento</div><div class="th">Documentos</div><div class="th">Estado</div><div></div>
+  </div>
+  <div id="lista-empresas"><div class="spinner"><div class="spin"></div></div></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     VENCIMIENTOS
+══════════════════════════════════════════════════════════ -->
+<div class="page" id="page-vencimientos">
+  <h1>Control de Vencimientos</h1>
+  <p class="subtitle">Documentos próximos a vencer — próximos 30 días</p>
+  <div class="stats-grid-3">
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(248,113,113,0.15)">🔴</div><div><div class="stat-value" style="color:#f87171" id="vs-criticos">…</div><div class="stat-label">Críticos ≤7 días</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(251,146,60,0.15)">🟠</div><div><div class="stat-value" style="color:#fb923c" id="vs-urgentes">…</div><div class="stat-label">Urgentes ≤15 días</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(251,191,36,0.15)">🟡</div><div><div class="stat-value" style="color:#fbbf24" id="vs-proximos">…</div><div class="stat-label">Próximos ≤30 días</div></div></div>
+  </div>
+  <div class="card">
+    <div style="display:grid;grid-template-columns:1fr 160px 95px 90px;gap:16px;padding:0 18px 12px;border-bottom:1px solid var(--border);margin-bottom:12px">
+      <div class="th">Documento / Empresa</div><div class="th">Fecha vencimiento</div><div class="th">Días</div><div class="th">Urgencia</div>
+    </div>
+    <div id="lista-vencimientos"><div class="spinner"><div class="spin"></div></div></div>
+  </div>
+  <div class="info-box"><strong>💡 Automatización activa</strong>El workflow de n8n revisa vencimientos diariamente a las 8:00 AM y envía alertas por Telegram. El backup de PostgreSQL se ejecuta automáticamente a las 2:00 AM.</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     AFIP
+══════════════════════════════════════════════════════════ -->
+<div class="page" id="page-afip">
+  <h1>Validación AFIP</h1>
+  <p class="subtitle">Consultá el estado de inscripción de cualquier CUIT en tiempo real</p>
+  <div class="card" style="max-width:560px">
+    <div class="form-group">
+      <label class="form-label">CUIT a consultar</label>
+      <div style="display:flex;gap:10px">
+        <input type="text" class="form-input" id="afip-cuit" placeholder="30-71234567-8" style="flex:1" onkeydown="if(event.key==='Enter')consultarAFIP()">
+        <button class="btn btn-primary" onclick="consultarAFIP()" id="btn-afip">Consultar</button>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:6px">Formatos aceptados: con o sin guiones — Ej: 30712345678 o 30-71234567-8</div>
+    </div>
+  </div>
+  <div id="afip-resultado" class="hidden"></div>
+  <div class="warn-box" id="afip-nota-cors"><strong>Nota sobre AFIP</strong>La API pública de AFIP puede estar restringida por CORS en navegadores. Si la consulta AFIP falla, el sistema igual mostrará los datos del CUIT en DocControl si está registrado. Para uso en producción el workflow de n8n hace de proxy evitando el problema de CORS.</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     USUARIOS (solo admin)
+══════════════════════════════════════════════════════════ -->
+<div class="page" id="page-usuarios">
+  <div class="section-header">
+    <div>
+      <h1>Administración de Usuarios</h1>
+      <p class="subtitle">Gestión de accesos y roles del sistema</p>
+    </div>
+    <button class="btn btn-primary" onclick="abrirModalUsuario()">+ Nuevo Usuario</button>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(59,130,246,0.15)">👑</div><div><div class="stat-value" id="u-stat-admin" style="color:#3b82f6;font-size:22px">0</div><div class="stat-label">Admins</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(167,139,250,0.15)">🔍</div><div><div class="stat-value" id="u-stat-auditor" style="color:#a78bfa;font-size:22px">0</div><div class="stat-label">Auditores</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(34,211,238,0.15)">👁</div><div><div class="stat-value" id="u-stat-visualizador" style="color:#22d3ee;font-size:22px">0</div><div class="stat-label">Visualizadores</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(74,222,128,0.15)">🏢</div><div><div class="stat-value" id="u-stat-empresa" style="color:#4ade80;font-size:22px">0</div><div class="stat-label">Empresa</div></div></div>
+  </div>
+
+  <div class="card">
+    <div class="filtros" style="margin-bottom:14px">
+      <input type="text" class="search-input" id="search-usuario" placeholder="🔍 Buscar usuario…" oninput="renderUsuarios()">
+      <button class="filter-btn active" data-uf="todos"        onclick="setFiltroUsuario(this)">Todos</button>
+      <button class="filter-btn"        data-uf="admin"        onclick="setFiltroUsuario(this)">Admin</button>
+      <button class="filter-btn"        data-uf="auditor"      onclick="setFiltroUsuario(this)">Auditor</button>
+      <button class="filter-btn"        data-uf="visualizador" onclick="setFiltroUsuario(this)">Visualizador</button>
+      <button class="filter-btn"        data-uf="empresa"      onclick="setFiltroUsuario(this)">Empresa</button>
+    </div>
+    <div id="lista-usuarios"></div>
+  </div>
+  <div class="info-box">
+    <strong>Roles del sistema</strong>
+    <strong style="color:#3b82f6">Admin</strong> — Acceso total: crear empresas, gestionar usuarios, aprobar docs.<br>
+    <strong style="color:#a78bfa">Auditor</strong> — Puede registrar y aprobar/rechazar documentos. No crea empresas ni gestiona usuarios.<br>
+    <strong style="color:#22d3ee">Visualizador</strong> — Solo lectura. No puede crear ni modificar nada.<br>
+    <strong style="color:#4ade80">Empresa</strong> — Solo puede cargar documentos de su empresa asignada.
+  </div>
+</div>
+
+<!-- ================================================
+     REGLAS (motor de reglas)
+================================================ -->
+<div class="page" id="page-reglas">
+  <div class="section-header">
+    <div>
+      <h1>Motor de Reglas</h1>
+      <p class="subtitle">Defin?? documentos obligatorios por rubro</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Nueva regla</div>
+    <div class="form-row2">
+      <div class="form-group">
+        <label class="form-label">Rubro *</label>
+        <input class="form-input" id="rg-rubro" placeholder="Ej: Vigilancia, Construcci??n, Transporte">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo documento (ID) *</label>
+        <input type="number" class="form-input" id="rg-tipo" placeholder="Ej: 1">
+      </div>
+    </div>
+    <div class="form-row2">
+      <div class="form-group">
+        <label class="form-label">Aplica a</label>
+        <select class="form-select" id="rg-aplica">
+          <option value="empresa">Empresa</option>
+          <option value="empleado">Empleado</option>
+          <option value="vehiculo">Veh??culo</option>
+          <option value="socio_monotributista">Socio</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Obligatorio</label>
+        <label class="toggle"><input type="checkbox" id="rg-obligatorio" checked><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="crearRegla()">Agregar regla</button>
+    </div>
+    <div id="rg-msg" class="hidden" style="margin-top:12px"></div>
+    <div style="font-size:11px;color:var(--text3);margin-top:10px">
+      Us?? el ID del documento (ej: F931 = 1, VEP = 50). Pod??s consultar los IDs desde la carga de documentos.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Reglas activas</div>
+    <div id="lista-reglas"><div class="spinner"><div class="spin"></div></div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MI PERFIL
+══════════════════════════════════════════════════════════ -->
+<div class="page" id="page-perfil">
+  <h1>Mi Perfil</h1>
+  <p class="subtitle">Configurá tu cuenta y preferencias</p>
+
+  <div class="profile-grid">
+    <!-- Sidebar -->
+    <div>
+      <div class="profile-sidebar">
+        <div class="profile-avatar-big" id="pf-avatar-big"></div>
+        <div class="profile-name-big" id="pf-name"></div>
+        <div class="profile-email-small" id="pf-email"></div>
+        <span class="profile-role-badge" id="pf-role-badge"></span>
+        <div class="profile-stat" style="margin-top:18px">
+          <div class="profile-stat-label">Último acceso</div>
+          <div class="profile-stat-val" id="pf-last-login">—</div>
+        </div>
+        <div class="profile-stat">
+          <div class="profile-stat-label">Miembro desde</div>
+          <div class="profile-stat-val" id="pf-created"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div>
+      <!-- Datos personales -->
+      <div class="profile-section">
+        <div class="profile-section-title">Datos personales</div>
+        <div id="pf-msg" class="hidden" style="margin-bottom:14px"></div>
+        <div class="form-row2">
+          <div class="form-group"><label class="form-label">Nombre completo</label><input class="form-input" id="pf-nombre-input" placeholder="Tu nombre"></div>
+          <div class="form-group"><label class="form-label">Email (usuario)</label><input class="form-input" id="pf-email-input" readonly></div>
+        </div>
+        <button class="btn btn-primary" onclick="guardarPerfil()">Guardar cambios</button>
+      </div>
+
+      <!-- Cambiar contraseña -->
+      <div class="profile-section">
+        <div class="profile-section-title">Cambiar contraseña</div>
+        <div id="pf-pass-msg" class="hidden" style="margin-bottom:14px"></div>
+        <div class="form-group"><label class="form-label">Contraseña actual</label><input type="password" class="form-input" id="pf-pass-old" placeholder="••••••••"></div>
+        <div class="form-row2">
+          <div class="form-group">
+            <label class="form-label">Nueva contraseña</label>
+            <input type="password" class="form-input" id="pf-pass-new" placeholder="Mínimo 8 caracteres" oninput="medirPassword(this.value)">
+            <div class="pass-strength" id="pass-strength-bar" style="width:0%;background:#f87171"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Confirmar contraseña</label><input type="password" class="form-input" id="pf-pass-conf" placeholder="Repetir nueva contraseña"></div>
+        </div>
+        <button class="btn btn-primary" onclick="cambiarPassword()">Cambiar contraseña</button>
+      </div>
+
+      <!-- Preferencias -->
+      <div class="profile-section">
+        <div class="profile-section-title">Preferencias</div>
+        <div class="pref-row">
+          <div>
+            <div class="pref-label">Alertas de vencimiento</div>
+            <div class="pref-sub">Mostrar badge de alertas críticas en el header</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="pref-alertas" onchange="guardarPrefs()" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="pref-row">
+          <div>
+            <div class="pref-label">Actualización automática</div>
+            <div class="pref-sub">Refrescar datos cada 5 minutos automáticamente</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="pref-autorefresh" onchange="guardarPrefs()"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="pref-row">
+          <div>
+            <div class="pref-label">Mostrar nota CORS en AFIP</div>
+            <div class="pref-sub">Mostrar la advertencia de CORS en la sección AFIP</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="pref-afip-nota" onchange="guardarPrefs()" checked><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODAL DETALLE EMPRESA
+══════════════════════════════════════════════════════════ -->
+<div class="modal-overlay hidden" id="modal-empresa">
+  <div class="modal" style="max-width:740px">
+    <div class="modal-header">
+      <div>
+        <h2 id="me-nombre" style="font-size:20px;font-weight:800"></h2>
+        <div id="me-cuit" style="font-family:monospace;font-size:13px;color:var(--text3);margin-top:4px"></div>
+        <div id="me-email" style="font-size:12px;color:var(--text3);margin-top:2px"></div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span id="me-estado-badge" class="badge"></span>
+        <button class="modal-close" onclick="cerrarModal('modal-empresa')">✕</button>
+      </div>
+    </div>
+    <div class="modal-grid2">
+      <div class="kpi-box" style="display:flex;align-items:center;gap:16px">
+        <canvas id="me-circle" width="72" height="72"></canvas>
+        <div>
+          <div style="font-size:13px;font-weight:700">Cumplimiento General</div>
+          <div id="me-cumpl-sub" style="font-size:12px;color:var(--text3);margin-top:4px"></div>
+        </div>
+      </div>
+      <div class="kpi-box" id="me-resumen-docs"></div>
+    </div>
+    <div class="modal-tabs" id="me-tabs">
+      <button class="modal-tab active" onclick="switchModalTab(0)">Docs Empresa</button>
+      <button class="modal-tab" onclick="switchModalTab(1)">Empleados</button>
+      <button class="modal-tab" onclick="switchModalTab(2)">Vehículos</button>
+      <button class="modal-tab" onclick="switchModalTab(3)">Socios</button>
+      <button class="modal-tab" id="tab-registrar-doc" onclick="switchModalTab(4)">+ Registrar Doc</button>
+      <button class="modal-tab" onclick="switchModalTab(5)">📥 Carga Masiva</button>
+    </div>
+    <div id="modal-tab-0" class="modal-tab-content active"><div id="me-docs-empresa"><div class="spinner"><div class="spin"></div></div></div></div>
+    <div id="modal-tab-1" class="modal-tab-content"><div id="me-empleados"><div class="spinner"><div class="spin"></div></div></div></div>
+    <div id="modal-tab-2" class="modal-tab-content"><div id="me-vehiculos"><div class="spinner"><div class="spin"></div></div></div></div>
+    <div id="modal-tab-3" class="modal-tab-content"><div id="me-socios"><div class="spinner"><div class="spin"></div></div></div></div>
+    <div id="modal-tab-4" class="modal-tab-content"><div id="me-form-doc"></div></div>
+    <div id="modal-tab-5" class="modal-tab-content"><div id="me-carga-masiva"></div></div>
+  </div>
+</div>
+
+<!-- MODAL NUEVA EMPRESA -->
+<div class="modal-overlay hidden" id="modal-nueva-empresa">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <h2 style="font-size:18px;font-weight:800">+ Nueva Empresa</h2>
+      <button class="modal-close" onclick="cerrarModal('modal-nueva-empresa')">✕</button>
+    </div>
+    <div id="ne-error" class="hidden error-banner"></div>
+    <div class="form-group"><label class="form-label">Razón Social *</label><input class="form-input" id="ne-razon" placeholder="Ej: Construcciones Andinas S.A."></div>
+    <div class="form-group"><label class="form-label">CUIT * (XX-XXXXXXXX-X)</label><input class="form-input" id="ne-cuit" placeholder="30-71234567-8"></div>
+    <div class="form-group"><label class="form-label">Rubro (opcional)</label><input class="form-input" id="ne-rubro" placeholder="Ej: Vigilancia, Construcción, Transporte"></div>
+    <div class="form-row2">
+      <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="ne-email" placeholder="contacto@empresa.com"></div>
+      <div class="form-group"><label class="form-label">Teléfono</label><input class="form-input" id="ne-tel" placeholder="264-4123456"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" style="flex:1" onclick="cerrarModal('modal-nueva-empresa')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" id="ne-btn" onclick="crearEmpresa()">Crear Empresa</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO / EDITAR USUARIO -->
+<div class="modal-overlay hidden" id="modal-nuevo-usuario">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header">
+      <h2 id="nu-titulo" style="font-size:18px;font-weight:800">+ Nuevo Usuario</h2>
+      <button class="modal-close" onclick="cerrarModal('modal-nuevo-usuario')">✕</button>
+    </div>
+    <div id="nu-error" class="hidden error-banner"></div>
+    <div class="form-group"><label class="form-label">Nombre completo *</label><input class="form-input" id="nu-nombre" placeholder="Juan Pérez"></div>
+    <div class="form-group"><label class="form-label">Email (será su usuario) *</label><input class="form-input" id="nu-email" placeholder="juan@empresa.com"></div>
+    <div class="form-group" id="nu-pass-group">
+      <label class="form-label">Contraseña *</label>
+      <input type="password" class="form-input" id="nu-pass" placeholder="Mínimo 6 caracteres">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Rol *</label>
+      <select class="form-select" id="nu-rol">
+        <option value="admin">Admin — acceso total</option>
+        <option value="auditor">Auditor — aprueba/rechaza docs</option>
+        <option value="visualizador" selected>Visualizador — solo lectura</option>
+        <option value="empresa">Empresa — solo sus documentos</option>
+      </select>
+    </div>
+    <div class="form-group hidden" id="nu-empresa-group">
+      <label class="form-label">Empresa asociada *</label>
+      <select class="form-select" id="nu-empresa">
+        <option value="">— Seleccionar empresa —</option>
+      </select>
+    </div>
+    <input type="hidden" id="nu-edit-id">
+    <div class="btn-row">
+      <button class="btn btn-secondary" style="flex:1" onclick="cerrarModal('modal-nuevo-usuario')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" id="nu-btn" onclick="guardarUsuario()">Crear Usuario</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL QR -->
+<div class="modal-overlay hidden" id="modal-qr">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h2 id="qr-modal-title" style="font-size:18px;font-weight:800">QR Recurso</h2>
+      <button class="modal-close" onclick="cerrarModal('modal-qr')">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div class="qr-img-box" style="width:210px;height:210px">
+        <img id="qr-modal-img" alt="QR" />
+      </div>
+      <div id="qr-modal-url" class="qr-link" style="text-align:center"></div>
+      <button class="btn btn-secondary" onclick="copiarQRUrl()">Copiar link</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// CONFIGURACIÓN
+// ══════════════════════════════════════════════════════════════
+const API = '/webhook';
+
+// ══════════════════════════════════════════════════════════════
+// ESTADO GLOBAL
+// ══════════════════════════════════════════════════════════════
+let empresasData   = [];
+let vencData       = [];
+let filtroEstado   = 'todos';
+let filtroUsuario  = 'todos';
+let empresaActual  = null;
+let recursosActuales = {};
+let modalTabActivo = 0;
+let currentUser    = null;
+let autoRefreshTimer = null;
+let reglasData     = [];
+let ultimoQRUrl    = '';
+
+// ══════════════════════════════════════════════════════════════
+// PERMISOS POR ROL
+// ══════════════════════════════════════════════════════════════
+const PERMISOS = {
+  admin:        ['crearEmpresa','crearRecurso','registrarDoc','gestionarUsuarios','aprobarDocs','verTodo'],
+  auditor:      ['registrarDoc','aprobarDocs','verTodo'],
+  visualizador: ['verTodo'],
+  empresa:      ['registrarDoc'],
+};
+function puedo(permiso) {
+  return (PERMISOS[currentUser?.rol] || []).includes(permiso);
+}
+
+// ══════════════════════════════════════════════════════════════
+// USUARIOS EN LOCALSTORAGE
+// ══════════════════════════════════════════════════════════════
+function getUsuarios() {
+  try { return JSON.parse(localStorage.getItem('dc_users') || '[]'); } catch { return []; }
+}
+function setUsuarios(lista) {
+  localStorage.setItem('dc_users', JSON.stringify(lista));
+}
+function seedUsuarios() {
+  if (getUsuarios().length > 0) return;
+  const ahora = new Date().toISOString();
+  setUsuarios([
+    { id:'u1', nombre:'Administrador', email:'admin@doccontrol.com',    password:'admin2025',   rol:'admin',        color:'#3b82f6', activo:true, creado:ahora },
+    { id:'u2', nombre:'Auditor Demo',  email:'auditor@doccontrol.com',  password:'auditor2025', rol:'auditor',      color:'#a78bfa', activo:true, creado:ahora },
+    { id:'u3', nombre:'Solo Vista',    email:'vista@doccontrol.com',    password:'vista2025',   rol:'visualizador', color:'#22d3ee', activo:true, creado:ahora },
+  ]);
+}
+function getPrefs() {
+  try { return JSON.parse(localStorage.getItem('dc_prefs_' + (currentUser?.id||'')) || '{}'); } catch { return {}; }
+}
+function setPrefs(prefs) {
+  localStorage.setItem('dc_prefs_' + (currentUser?.id||''), JSON.stringify(prefs));
+}
+
+// ══════════════════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════════════════
+async function doLogin() {
+  const email = $('login-email').value.trim().toLowerCase();
+  const pass  = $('login-pass').value;
+  const btn   = $('login-btn');
+  const errEl = $('login-error');
+
+  if (!email || !pass) { showLoginError('Completá email y contraseña.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Verificando…';
+
+  // Intento 1: login vía API (producción)
+  try {
+    const r = await apiPost('/login', { email, password: pass });
+    if (r?.success && r.usuario) {
+      const colRol = { admin:'#3b82f6', auditor:'#a78bfa', visualizador:'#22d3ee', empresa:'#4ade80' };
+      const u = { ...r.usuario, color: colRol[r.usuario.rol] || '#94a3b8', ultimoAcceso: new Date().toISOString() };
+      currentUser = u;
+      localStorage.setItem('dc_session', JSON.stringify({ api: true, usuario: u }));
+      $('login-screen').classList.add('hidden');
+      initApp();
+      btn.disabled = false;
+      btn.textContent = 'Ingresar';
+      return;
+    }
+  } catch (e) {
+    // fallback a localStorage
+  }
+
+  // Intento 2: localStorage (modo demo)
+  const usuarios = getUsuarios();
+  const user = usuarios.find(u => u.email.toLowerCase() === email && u.password === pass && u.activo);
+
+  btn.disabled = false;
+  btn.textContent = 'Ingresar';
+
+  if (!user) {
+    showLoginError('Email o contraseña incorrectos.');
+    return;
+  }
+
+  user.ultimoAcceso = new Date().toISOString();
+  const todos = getUsuarios().map(u => u.id === user.id ? user : u);
+  setUsuarios(todos);
+
+  currentUser = user;
+  localStorage.setItem('dc_session', JSON.stringify({ id: user.id, email: user.email }));
+
+  $('login-screen').classList.add('hidden');
+  initApp();
+}
+
+function showLoginError(msg) {
+  const el = $('login-error');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function doLogout() {
+  localStorage.removeItem('dc_session');
+  currentUser = null;
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  location.reload();
+}
+
+function checkSession() {
+  try {
+    const sess = JSON.parse(localStorage.getItem('dc_session') || 'null');
+    if (!sess) return false;
+    if (sess.api && sess.usuario) { currentUser = sess.usuario; return true; }
+    const user = getUsuarios().find(u => u.id === sess.id && u.email === sess.email && u.activo);
+    if (!user) return false;
+    currentUser = user;
+    return true;
+  } catch { return false; }
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+function initApp() {
+  updateHeader();
+  applyRoleRestrictions();
+  loadPrefs();
+
+  $('fecha-hoy').textContent = new Date().toLocaleDateString('es-AR',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  refreshAll();
+  renderUsuarios();
+  renderPerfil();
+}
+
+function updateHeader() {
+  const u = currentUser;
+  const rolColors = { admin:'#3b82f6', auditor:'#a78bfa', visualizador:'#22d3ee', empresa:'#4ade80' };
+  const col = rolColors[u.rol] || '#94a3b8';
+  const initial = u.nombre[0].toUpperCase();
+
+  // Avatar
+  const avEl = $('hdr-avatar');
+  avEl.textContent = initial;
+  avEl.style.background = col + '22';
+  avEl.style.color = col;
+
+  $('hdr-name').textContent = u.nombre.split(' ')[0];
+
+  // Dropdown
+  $('dd-nombre').textContent = u.nombre;
+  $('dd-email').textContent  = u.email;
+
+  const rolLabel = { admin:'Admin', auditor:'Auditor', visualizador:'Visualizador', empresa:'Empresa' }[u.rol] || u.rol;
+  const ddBadge = $('dd-role-badge');
+  ddBadge.textContent = rolLabel;
+  ddBadge.className = 'dropdown-role-badge role-' + u.rol;
+}
+
+function applyRoleRestrictions() {
+  // Ocultar tab Usuarios si no es admin
+  if (!puedo('gestionarUsuarios')) {
+    $('tab-usuarios').classList.add('hidden');
+  }
+  if (!puedo('gestionarUsuarios')) {
+    $('tab-reglas').classList.add('hidden');
+  }
+  // Ocultar botón nueva empresa
+  if (!puedo('crearEmpresa')) {
+    $('btn-nueva-empresa').classList.add('hidden');
+  }
+  // Ocultar tab registrar doc en modal
+  if (!puedo('registrarDoc')) {
+    $('tab-registrar-doc').classList.add('hidden');
+  }
+}
+
+function loadPrefs() {
+  const prefs = getPrefs();
+  if (prefs.alertas !== undefined)    $('pref-alertas').checked    = prefs.alertas;
+  if (prefs.autorefresh !== undefined) $('pref-autorefresh').checked = prefs.autorefresh;
+  if (prefs.afipNota !== undefined)   $('pref-afip-nota').checked  = prefs.afipNota;
+
+  // Aplicar prefs
+  if (prefs.afipNota === false) $('afip-nota-cors').classList.add('hidden');
+
+  // Auto-refresh
+  if (prefs.autorefresh) startAutoRefresh();
+}
+
+function guardarPrefs() {
+  const prefs = {
+    alertas:     $('pref-alertas').checked,
+    autorefresh: $('pref-autorefresh').checked,
+    afipNota:    $('pref-afip-nota').checked,
+  };
+  setPrefs(prefs);
+
+  // Aplicar en caliente
+  const notaEl = $('afip-nota-cors');
+  if (prefs.afipNota) notaEl.classList.remove('hidden');
+  else notaEl.classList.add('hidden');
+
+  if (prefs.autorefresh) startAutoRefresh();
+  else { if (autoRefreshTimer) clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+}
+
+function startAutoRefresh() {
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(() => refreshAll(), 5 * 60 * 1000);
+}
+
+// ══════════════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const pct = v => parseFloat(v) || 0;
+const num = v => parseInt(v)   || 0;
+const fmt = d => d ? new Date(d).toLocaleDateString('es-AR') : '—';
+const fmtDT = d => d ? new Date(d).toLocaleString('es-AR') : '—';
+
+function mostrarToast(msg, tipo = 'ok') {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.borderColor = tipo === 'ok' ? 'rgba(74,222,128,0.3)' : 'rgba(248,113,113,0.3)';
+  t.style.color = tipo === 'ok' ? '#4ade80' : '#f87171';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+function colorCumpl(p) {
+  if (p >= 90) return { text:'#4ade80', badge:'#16a34a' };
+  if (p >= 70) return { text:'#fbbf24', badge:'#d97706' };
+  if (p >= 40) return { text:'#fb923c', badge:'#ea580c' };
+  return              { text:'#f87171', badge:'#dc2626' };
+}
+function colorEstado(e) {
+  if (e==='habilitada')   return { label:'HABILITADA',   color:'#4ade80', bg:'rgba(74,222,128,0.1)' };
+  if (e==='suspendida')   return { label:'SUSPENDIDA',   color:'#fbbf24', bg:'rgba(251,191,36,0.1)' };
+  return                         { label:'INHABILITADA', color:'#f87171', bg:'rgba(248,113,113,0.1)' };
+}
+function colorDoc(e) {
+  return { aprobado:'#4ade80', pendiente:'#fbbf24', rechazado:'#f87171', vencido:'#f87171', presentado:'#60a5fa' }[e] || '#94a3b8';
+}
+function colorAlerta(d) {
+  if (d<=7)  return { color:'#f87171', label:'CRITICO',  bg:'rgba(248,113,113,0.15)' };
+  if (d<=15) return { color:'#fb923c', label:'URGENTE',  bg:'rgba(251,146,60,0.15)'  };
+  return            { color:'#fbbf24', label:'PROXIMO',  bg:'rgba(251,191,36,0.15)'  };
+}
+function badge(label, color, bg='', border='') {
+  return `<span class="badge" style="color:${color};background:${bg||color+'11'};border:1px solid ${border||color+'44'}">${label}</span>`;
+}
+function circulo(canvas, p) {
+  const ctx = canvas.getContext('2d');
+  const r = 28, cx = 36, cy = 36, col = colorCumpl(p);
+  ctx.clearRect(0,0,72,72);
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI); ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=8; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+2*Math.PI*p/100); ctx.strokeStyle=col.badge; ctx.lineWidth=8; ctx.lineCap='round'; ctx.stroke();
+  ctx.fillStyle=col.text; ctx.font='bold 13px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(p+'%',cx,cy);
+}
+function genId() {
+  return 'u' + Date.now() + Math.random().toString(36).slice(2,6);
+}
+
+// ══════════════════════════════════════════════════════════════
+// NAVEGACIÓN
+// ══════════════════════════════════════════════════════════════
+function goTo(page) {
+  // Verificar acceso
+  if (page === 'usuarios' && !puedo('gestionarUsuarios')) return;
+  if (page === 'reglas' && !puedo('gestionarUsuarios')) return;
+
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  $('page-' + page).classList.add('active');
+
+  const tabEl = document.querySelector(`.tab[data-page="${page}"]`);
+  if (tabEl) tabEl.classList.add('active');
+
+  if (page === 'perfil') renderPerfil();
+  if (page === 'usuarios') renderUsuarios();
+  if (page === 'reglas') cargarReglas();
+}
+
+// ══════════════════════════════════════════════════════════════
+// DROPDOWN
+// ══════════════════════════════════════════════════════════════
+function toggleDropdown() {
+  $('dropdown-menu').classList.toggle('open');
+}
+function closeDropdown() {
+  $('dropdown-menu').classList.remove('open');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.user-dropdown')) closeDropdown();
+});
+
+// ══════════════════════════════════════════════════════════════
+// API
+// ══════════════════════════════════════════════════════════════
+async function parseJsonResponse(r) {
+  const text = await r.text();
+  if (!text) return { success: r.ok };
+  try { return JSON.parse(text); } catch { return { success: r.ok, raw: text }; }
+}
+async function api(path) {
+  const r = await fetch(API + path);
+  const data = await parseJsonResponse(r);
+  if (!r.ok) throw new Error(data?.error || data?.message || `HTTP ${r.status}`);
+  return data;
+}
+async function apiPost(path, body) {
+  const r = await fetch(API + path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const data = await parseJsonResponse(r);
+  if (!r.ok) throw new Error(data?.error || data?.message || `HTTP ${r.status}`);
+  return data;
+}
+async function apiDelete(path) {
+  const r = await fetch(API + path, { method:'DELETE' });
+  const data = await parseJsonResponse(r);
+  if (!r.ok) throw new Error(data?.error || data?.message || `HTTP ${r.status}`);
+  return data;
+}
+
+// ══════════════════════════════════════════════════════════════
+// REFRESH
+// ══════════════════════════════════════════════════════════════
+async function refreshAll() {
+  await Promise.all([cargarEmpresas(), cargarVencimientos()]);
+}
+
+// ══════════════════════════════════════════════════════════════
+// EMPRESAS
+// ══════════════════════════════════════════════════════════════
+async function cargarEmpresas() {
+  try {
+    const d = await api('/empresas');
+    empresasData = d.data || [];
+    if (currentUser?.rol === 'empresa') {
+      if (currentUser.empresa_id) {
+        empresasData = empresasData.filter(e => String(e.id) === String(currentUser.empresa_id));
+      } else {
+        empresasData = [];
+        mostrarToast('Usuario empresa sin empresa asignada', 'error');
+      }
+    }
+    renderDashboard();
+    renderEmpresas();
+    renderUsuarios();
+    updateUsuarioRolUI();
+  } catch(e) {
+    $('lista-empresas').innerHTML = `<div class="error-banner">Error conectando con n8n: ${e.message} — verificá que el stack Docker esté corriendo.</div>`;
+  }
+}
+
+function renderDashboard() {
+  const total = empresasData.length;
+  const hab   = empresasData.filter(e => e.estado === 'habilitada').length;
+  const cumpl = total ? Math.round(empresasData.reduce((a,e) => a + pct(e.porcentaje_cumplimiento), 0) / total) : 0;
+  const venc  = empresasData.reduce((a,e) => a + num(e.docs_vencidos), 0);
+  const col   = colorCumpl(cumpl);
+
+  $('ds-empresas').textContent     = total;
+  $('ds-habilitadas').textContent  = `${hab} habilitadas`;
+  $('ds-cumplimiento').textContent = cumpl + '%';
+  $('ds-cumplimiento').style.color = col.text;
+  $('ds-vencidos').textContent     = venc;
+
+  const sorted = [...empresasData].sort((a,b) => pct(b.porcentaje_cumplimiento) - pct(a.porcentaje_cumplimiento));
+  $('barras-cumplimiento').innerHTML = sorted.map(e => {
+    const p = pct(e.porcentaje_cumplimiento), c = colorCumpl(p);
+    return `<div class="bar-row">
+      <div class="bar-label">${e.razon_social}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${p}%;background:linear-gradient(90deg,${c.badge},${c.text})"></div></div>
+      <div class="bar-pct" style="color:${c.text}">${p}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderEmpresas() {
+  const q = ($('search-empresa').value || '').toLowerCase();
+  const lista = empresasData.filter(e => {
+    const m = e.razon_social.toLowerCase().includes(q) || e.cuit.includes(q);
+    return m && (filtroEstado === 'todos' || e.estado === filtroEstado);
+  });
+  $('empresas-count').textContent = `${lista.length} empresa${lista.length !== 1 ? 's' : ''} encontrada${lista.length !== 1 ? 's' : ''}`;
+  if (!lista.length) {
+    $('lista-empresas').innerHTML = '<div class="empty"><div class="empty-icon">🔍</div>Sin resultados</div>';
+    return;
+  }
+  $('lista-empresas').innerHTML = lista.map(e => {
+    const p = pct(e.porcentaje_cumplimiento), c = colorCumpl(p), est = colorEstado(e.estado);
+    return `<div class="empresa-row" onclick="abrirDetalle('${e.id}')">
+      <div>
+        <div class="empresa-name">${e.razon_social}</div>
+        <div class="empresa-cuit">CUIT ${e.cuit}</div>
+        ${e.email_contacto ? `<div class="empresa-email">✉ ${e.email_contacto}</div>` : ''}
+        ${e.rubro ? `<div class="empresa-email">🏷 ${e.rubro}</div>` : ''}
+      </div>
+      <div style="color:${c.text};font-size:22px;font-weight:800;font-family:monospace">${p}%</div>
+      <div class="docs-summary">
+        <span class="ds" style="color:#4ade80">✓ ${num(e.docs_aprobados)} aprobados</span>
+        <span class="ds" style="color:rgba(255,255,255,0.4)">⏳ ${num(e.docs_pendientes)} pendientes</span>
+        ${num(e.docs_vencidos) > 0 ? `<span class="ds" style="color:#f87171">⚠ ${num(e.docs_vencidos)} vencidos</span>` : ''}
+      </div>
+      <span class="badge" style="color:${est.color};background:${est.bg};border:1px solid ${est.color}44">${est.label}</span>
+      ${puedo('crearEmpresa') ? `<button class="btn-eliminar-empresa" onclick="event.stopPropagation();eliminarEmpresa('${e.id}','${e.razon_social.replace(/'/g, "\\'")}')" title="Eliminar empresa">✕</button>` : '<span style="font-size:20px;color:rgba(255,255,255,0.2)">›</span>'}
+    </div>`;
+  }).join('');
+}
+
+async function eliminarEmpresa(id, nombre) {
+  if (!confirm(`¿Eliminar la empresa "${nombre}"?\n\nEsta acción también eliminará todos sus documentos y recursos asociados. No se puede deshacer.`)) return;
+  try {
+    const d = await apiPost(`/empresa-eliminar?id=${id}`, {});
+    if (d.success) {
+      empresasData = empresasData.filter(e => String(e.id) !== String(id));
+      renderEmpresas();
+      renderDashboard();
+      mostrarToast(`Empresa "${nombre}" eliminada`);
+    } else {
+      alert('Error al eliminar: ' + (d.error || 'Error desconocido'));
+    }
+  } catch(e) {
+    alert('Error de conexión: ' + e.message);
+  }
+}
+
+function filtrarEmpresas() { renderEmpresas(); }
+function setFiltro(btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filtroEstado = btn.dataset.f;
+  filtrarEmpresas();
+}
+
+// ══════════════════════════════════════════════════════════════
+// DETALLE EMPRESA
+// ══════════════════════════════════════════════════════════════
+async function abrirDetalle(id) {
+  empresaActual = empresasData.find(e => e.id === id);
+  if (!empresaActual) return;
+  const e = empresaActual;
+  const est = colorEstado(e.estado);
+  const p = pct(e.porcentaje_cumplimiento);
+
+  $('me-nombre').textContent = e.razon_social;
+  $('me-cuit').textContent   = 'CUIT ' + e.cuit;
+  $('me-email').textContent  = e.email_contacto || '';
+  $('me-estado-badge').textContent = est.label;
+  $('me-estado-badge').style.cssText = `color:${est.color};background:${est.bg};border:1px solid ${est.color}44`;
+  $('me-cumpl-sub').textContent = `${num(e.docs_aprobados)} de ${num(e.docs_total)} docs OK`;
+  $('me-resumen-docs').innerHTML = `
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em">Resumen</div>
+    ${[['✓ Aprobados','#4ade80','docs_aprobados'],['⏳ Pendientes','#fbbf24','docs_pendientes'],['⚠ Vencidos','#f87171','docs_vencidos'],['✕ Rechazados','#f87171','docs_rechazados']].map(([l,c,k]) =>
+      `<div style="display:flex;justify-content:space-between;margin-bottom:5px"><span style="font-size:12px;color:${c}">${l}</span><span style="font-weight:700;color:${c};font-family:monospace">${num(e[k])}</span></div>`
+    ).join('')}
+    <button onclick="analizarComplianceIA()" style="margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid rgba(167,139,250,0.4);background:rgba(167,139,250,0.1);color:#c4b5fd;font-size:12px;font-weight:600;cursor:pointer" id="btn-compliance-ia">🤖 Análisis IA</button>
+    <div id="compliance-ia-result" style="display:none;margin-top:10px;font-size:12px"></div>`;
+
+  mostrarModal('modal-empresa');
+  switchModalTab(0);
+  setTimeout(() => circulo($('me-circle'), p), 50);
+  cargarDocumentosEmpresa(id);
+  cargarRecursosEmpresa(id);
+  if (puedo('registrarDoc')) renderFormDoc();
+}
+
+async function cargarDocumentosEmpresa(id) {
+  try {
+    const d = await api(`/empresa-docs?id=${id}`);
+    const docs = d.documentos_empresa || [];
+    $('me-docs-empresa').innerHTML = docs.length
+      ? docs.map(doc => renderDocRow(doc)).join('')
+      : '<div class="empty"><div class="empty-icon">📂</div>Sin documentos de empresa cargados</div>';
+  } catch(e) { $('me-docs-empresa').innerHTML = `<div class="error-banner">Error: ${e.message}</div>`; }
+}
+
+async function cargarRecursosEmpresa(id) {
+  $('me-empleados').innerHTML = $('me-vehiculos').innerHTML = $('me-socios').innerHTML = '<div class="spinner"><div class="spin"></div></div>';
+  try {
+    const d = await api(`/empresa-recursos?id=${id}`);
+    recursosActuales = d;
+    $('me-empleados').innerHTML = renderRecursosList(d.empleados || [], 'empleado');
+    $('me-vehiculos').innerHTML  = renderRecursosList(d.vehiculos || [], 'vehiculo');
+    $('me-socios').innerHTML     = renderRecursosList(d.socios   || [], 'socio');
+  } catch(e) {
+    $('me-empleados').innerHTML = $('me-vehiculos').innerHTML = $('me-socios').innerHTML = `<div class="error-banner">Error: ${e.message}</div>`;
+  }
+}
+
+function renderDocRow(doc) {
+  const c = colorDoc(doc.estado || doc.estado_documento || 'pendiente');
+  const estado = doc.estado || doc.estado_documento || 'pendiente';
+  const nombre = doc.tipo_documento_nombre || doc.nombre || '—';
+  const vence  = doc.fecha_vencimiento;
+  const url = doc.archivo_url || doc.archivoUrl || null;
+  const canAudit = puedo('aprobarDocs') && (estado === 'presentado' || estado === 'pendiente');
+  const motivo = doc.motivo_rechazo;
+  return `<div class="doc-row">
+    <div class="doc-name">${nombre}</div>
+    <div class="doc-meta">
+      ${url ? `<a class="btn" style="padding:4px 8px;font-size:11px" href="${url}" target="_blank" rel="noopener">📄 Ver</a>` : ''}
+      ${canAudit ? `<button class="btn btn-green" style="padding:4px 8px;font-size:11px" onclick="aprobarDocumento('${doc.id}')">Aprobar</button>
+      <button class="btn btn-red" style="padding:4px 8px;font-size:11px" onclick="rechazarDocumento('${doc.id}')">Rechazar</button>` : ''}
+      ${vence ? `<span class="doc-date">📅 ${fmt(vence)}</span>` : ''}
+      <span class="badge" style="color:${c};background:${c}11;border:1px solid ${c}44;text-transform:uppercase">${estado}</span>
+    </div>
+    ${motivo ? `<div style="font-size:11px;color:#f87171;margin-top:6px">Motivo: ${motivo}</div>` : ''}
+  </div>`;
+}
+
+function renderRecursosList(lista, tipo) {
+  if (!lista.length) return `<div class="empty"><div class="empty-icon">${tipo==='empleado'?'👤':tipo==='vehiculo'?'🚗':'💼'}</div>Sin ${tipo}s registrados</div>`;
+  return lista.map(r => `
+    <div class="recurso-item">
+      <div class="recurso-header">
+        <div>
+          <div class="recurso-name">${r.nombre}</div>
+          <div class="recurso-id">${tipo==='vehiculo'?`Patente: ${r.identificador}`:`DNI/CUIL: ${r.identificador}`}${r.cargo?` — ${r.cargo}`:''}</div>
+        </div>
+        <div style="text-align:right;font-size:12px">
+          <div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:6px">
+            <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px" onclick="mostrarQR('${r.id}','${tipo}')">QR</button>
+          </div>
+          <div style="color:#4ade80;font-family:monospace">${num(r.docs_aprobados)} OK</div>
+          ${num(r.docs_vencidos) > 0 ? `<div style="color:#f87171">${num(r.docs_vencidos)} venc.</div>` : ''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ═════════════════════════════════════════════════════════════════
+// QR
+// ═════════════════════════════════════════════════════════════════
+function qrBaseUrl() {
+  const u = new URL(window.location.href);
+  u.search = '';
+  u.hash = '';
+  return u.toString();
+}
+function buildQRUrl(id, tipo) {
+  const base = qrBaseUrl();
+  return `${base}?qr=${encodeURIComponent(id)}${tipo ? `&tipo=${encodeURIComponent(tipo)}` : ''}`;
+}
+function qrImgUrl(data) {
+  return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data)}`;
+}
+function mostrarQR(id, tipo) {
+  const map = { empleado:'empleados', vehiculo:'vehiculos', socio:'socios' };
+  const lista = recursosActuales[map[tipo]] || [];
+  const r = lista.find(x => String(x.id) === String(id)) || {};
+  const link = buildQRUrl(id, tipo);
+  ultimoQRUrl = link;
+  $('qr-modal-title').textContent = `QR ${r.nombre || 'Recurso'}`;
+  $('qr-modal-url').textContent = link;
+  const img = $('qr-modal-img');
+  img.src = qrImgUrl(link);
+  img.alt = `QR ${r.nombre || 'Recurso'}`;
+  mostrarModal('modal-qr');
+}
+async function copiarQRUrl() {
+  const texto = ultimoQRUrl || $('qr-modal-url').textContent || '';
+  if (!texto) return;
+  try {
+    await navigator.clipboard.writeText(texto);
+    mostrarToast('Link copiado al portapapeles');
+  } catch {
+    prompt('Copiá el link del QR:', texto);
+  }
+}
+async function initQRView(id, tipo) {
+  $('login-screen').classList.add('hidden');
+  document.querySelector('header')?.classList.add('hidden');
+  document.querySelector('main')?.classList.add('hidden');
+  $('qr-screen').classList.remove('hidden');
+
+  const link = buildQRUrl(id, tipo);
+  $('qr-link').textContent = link;
+  const img = $('qr-img-view');
+  img.src = qrImgUrl(link);
+  img.alt = 'QR';
+
+  $('qr-status').textContent = 'Validando recurso…';
+  $('qr-status').style.color = 'var(--text2)';
+  $('qr-meta').innerHTML = '—';
+
+  try {
+    const q = `/qr?id=${encodeURIComponent(id)}${tipo ? `&tipo=${encodeURIComponent(tipo)}` : ''}`;
+    const r = await api(q);
+    renderQRView(r);
+  } catch(e) {
+    $('qr-status').textContent = 'No se pudo validar el QR';
+    $('qr-status').style.color = '#f87171';
+    $('qr-meta').innerHTML = `<div style="color:#f87171;font-size:12px">Error: ${e.message}</div>`;
+  }
+}
+function renderQRView(r) {
+  if (!r || r.success === false) {
+    $('qr-status').textContent = 'Recurso no encontrado';
+    $('qr-status').style.color = '#f87171';
+    $('qr-meta').innerHTML = '<div style="color:#f87171;font-size:12px">El QR no es válido o el recurso fue dado de baja.</div>';
+    return;
+  }
+  const recurso = r.recurso || r.data?.recurso || r.data || {};
+  const comp = r.cumplimiento || r.data?.cumplimiento || {};
+  const nombre = recurso.nombre || recurso.razon_social || 'Recurso';
+  const tipo = recurso.tipo || r.tipo || 'recurso';
+  const ident = recurso.identificador || recurso.cuit || recurso.dni || '—';
+  const empresa = recurso.empresa || recurso.empresa_nombre || r.empresa || '—';
+
+  const docsOk = num(comp.docs_aprobados || comp.aprobados);
+  const docsVenc = num(comp.docs_vencidos || comp.vencidos);
+  const docsPend = num(comp.docs_pendientes || comp.pendientes);
+  const docsTot = num(comp.docs_total || comp.total);
+  const porcentaje = pct(comp.porcentaje || comp.porcentaje_cumplimiento || comp.cumplimiento);
+  const hasPct = comp && (comp.porcentaje != null || comp.porcentaje_cumplimiento != null || comp.cumplimiento != null);
+  const hasComp = hasPct || docsTot || docsOk || docsPend || docsVenc;
+  const c = colorCumpl(porcentaje);
+
+  $('qr-status').textContent = 'Validación OK';
+  $('qr-status').style.color = '#4ade80';
+  $('qr-meta').innerHTML = `
+    <div><strong>Recurso:</strong> ${nombre}</div>
+    <div><strong>Tipo:</strong> ${tipo}</div>
+    <div><strong>Identificador:</strong> ${ident}</div>
+    <div><strong>Empresa:</strong> ${empresa}</div>
+    ${hasComp ? `<div><strong>Cumplimiento:</strong> <span style="color:${c.text}">${porcentaje}%</span> (${docsOk} OK · ${docsPend} pendientes · ${docsVenc} venc.)</div>` : '' }
+  `;
+}
+
+function renderFormDoc() {
+  if (!empresaActual) return;
+  if (!puedo('registrarDoc')) {
+    $('me-form-doc').innerHTML = '<div class="warn-box"><strong>Sin permiso</strong>Tu rol no permite registrar documentos.</div>';
+    return;
+  }
+  $('me-form-doc').innerHTML = `
+    <div class="form-group"><label class="form-label">Tipo de documento *</label>
+      <select class="form-select" id="fd-tipo" onchange="actualizarRecursos()">
+        <option value="">— Seleccionar —</option>
+        <optgroup label="📋 Nivel empresa — Mensual">
+          <option value="1|null">Formulario 931</option>
+          <option value="50|null">VEP - Pago electrónico</option>
+          <option value="51|null">Comprobante de pago SS</option>
+          <option value="54|null">Planilla de asistencia</option>
+          <option value="56|null">Nómina de empleados (F931)</option>
+          <option value="58|null">Altas del mes</option>
+          <option value="59|null">Bajas del mes</option>
+          <option value="60|null">Factura del mes</option>
+        </optgroup>
+        <optgroup label="📋 Nivel empresa — Vigencia">
+          <option value="2|null">Acuse presentación F.931</option>
+          <option value="3|null">Recibo pago F.931</option>
+          <option value="5|null">ART - Cláusula no repetición</option>
+          <option value="55|null">Cobertura ART (Provincia)</option>
+          <option value="57|null">Seguros obligatorio</option>
+          <option value="6|null">Constancia inscripción AFIP</option>
+        </optgroup>
+        <optgroup label="👤 Empleado">
+          <option value="7|empleado">DNI</option>
+          <option value="8|empleado">Alta temprana AFIP</option>
+          <option value="10|empleado">ART - Certificado afiliación</option>
+          <option value="12|empleado">Recibo de sueldo firmado</option>
+          <option value="52|empleado">Recibos de sueldo</option>
+          <option value="53|empleado">Recibos de sueldo SAC</option>
+          <option value="13|empleado">Certificado de Antecedentes</option>
+          <option value="14|empleado">Baja de AFIP</option>
+        </optgroup>
+        <optgroup label="🚗 Vehículo">
+          <option value="16|vehiculo">Tarjeta Verde / Cédula</option>
+          <option value="18|vehiculo">Póliza Seguro Automotor</option>
+          <option value="19|vehiculo">Comprobante pago seguro</option>
+          <option value="20|vehiculo">VTV - Verificación Técnica</option>
+        </optgroup>
+        <optgroup label="💼 Socio / Monotributista">
+          <option value="21|socio">DNI Socio</option>
+          <option value="22|socio">Seguro accidentes personales</option>
+          <option value="23|socio">Comprobante pago seguro</option>
+          <option value="24|socio">Certificado de Antecedentes</option>
+        </optgroup>
+      </select>
+    </div>
+    <div id="fd-recurso-group" class="form-group hidden">
+      <label class="form-label">Recurso asociado *</label>
+      <select class="form-select" id="fd-recurso"><option value="">— Seleccionar —</option></select>
+    </div>
+    <div class="form-row2">
+      <div class="form-group"><label class="form-label">Fecha emisión</label><input type="date" class="form-input" id="fd-emision"></div>
+      <div class="form-group"><label class="form-label">Fecha vencimiento</label><input type="date" class="form-input" id="fd-vence"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" style="display:flex;justify-content:space-between;align-items:center">
+        <span>Archivo PDF / Imagen</span>
+        <button type="button" onclick="analizarConIA()" id="btn-ia" class="btn btn-ghost" style="font-size:11px;padding:3px 10px;display:none">🤖 Analizar con IA</button>
+      </label>
+      <div class="upload-zone" id="fd-upload-zone" onclick="$('fd-file').click()">
+        <input type="file" id="fd-file" accept=".pdf,.jpg,.png" onchange="mostrarArchivo(this)">
+        <div class="upload-icon">📎</div>
+        <div class="upload-text" id="fd-file-name">Clic para seleccionar o arrastrar archivo</div>
+        <div class="upload-sub">PDF, JPG o PNG — máx 10MB</div>
+      </div>
+    </div>
+    <div id="fd-ia-result" style="display:none;background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.3);border-radius:8px;padding:12px;margin-bottom:10px;font-size:12px;color:#c4b5fd"></div>
+    <div class="form-group"><label class="form-label">Notas (opcional)</label><input class="form-input" id="fd-notas" placeholder="Observaciones adicionales..."></div>
+    <div id="fd-msg" style="display:none;padding:10px 14px;border-radius:8px;margin-bottom:10px;font-size:13px"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" style="flex:1" id="btn-registrar" onclick="registrarDocumento()">📎 Registrar Documento</button>
+    </div>`;
+  // Drag & drop
+  const zone = $('fd-upload-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.style.borderColor='rgba(59,130,246,0.9)'; });
+  zone.addEventListener('dragleave', () => { zone.style.borderColor=''; });
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.style.borderColor=''; const f=e.dataTransfer.files[0]; if(f){$('fd-file').files=e.dataTransfer.files; mostrarArchivo({files:[f]});} });
+}
+
+function actualizarRecursos() {
+  const val = $('fd-tipo').value;
+  if (!val) { $('fd-recurso-group').classList.add('hidden'); return; }
+  const [,tipoRec] = val.split('|');
+  if (tipoRec === 'null') { $('fd-recurso-group').classList.add('hidden'); return; }
+  $('fd-recurso-group').classList.remove('hidden');
+  const lista = tipoRec === 'empleado' ? (recursosActuales.empleados||[]) : tipoRec === 'vehiculo' ? (recursosActuales.vehiculos||[]) : (recursosActuales.socios||[]);
+  $('fd-recurso').innerHTML = `<option value="">— Seleccionar ${tipoRec} —</option>` + lista.map(r => `<option value="${r.id}">${r.nombre} (${r.identificador})</option>`).join('');
+}
+
+function mostrarArchivo(input) {
+  const f = input.files[0];
+  if (!f) return;
+  $('fd-file-name').textContent = f.name;
+  $('fd-upload-zone').classList.add('has-file');
+  $('btn-ia').style.display = 'inline-block';
+}
+
+async function registrarDocumento() {
+  if (!puedo('registrarDoc')) return;
+  const btn = $('btn-registrar');
+  if (btn.disabled) return; // evitar doble click
+
+  const tipoVal = $('fd-tipo').value;
+  if (!tipoVal) { mostrarMsgDoc('Seleccioná un tipo de documento', 'error'); return; }
+  const [tipo_id, tipoRec] = tipoVal.split('|');
+  const recurso_id = (tipoRec && tipoRec !== 'null') ? ($('fd-recurso')?.value || null) : null;
+  if (tipoRec && tipoRec !== 'null' && !recurso_id) {
+    mostrarMsgDoc('Seleccioná el recurso asociado', 'error'); return;
+  }
+  const archivo = $('fd-file').files[0];
+  let archivo_base64 = null;
+  let archivo_mime = null;
+  let archivo_size = null;
+  if (archivo) {
+    archivo_base64 = await fileToBase64(archivo);
+    archivo_mime = archivo.type || null;
+    archivo_size = archivo.size || null;
+  }
+
+  // Bloquear botón
+  btn.disabled = true;
+  btn.textContent = '⏳ Registrando...';
+
+  const body = {
+    tipo_documento_id: parseInt(tipo_id),
+    empresa_id: empresaActual.id,
+    recurso_id: recurso_id || null,
+    fecha_emision: $('fd-emision').value || null,
+    fecha_vencimiento: $('fd-vence').value || null,
+    archivo_nombre: archivo?.name || null,
+    archivo_base64,
+    archivo_mime,
+    archivo_size,
+    notas: $('fd-notas').value || null,
+    registrado_por: currentUser.email,
+  };
+
+  try {
+    const r = await apiPost('/documento', body);
+    if (r.success) {
+      mostrarMsgDoc('✅ Documento registrado correctamente', 'ok');
+      // Actualizar datos y redirigir a la solapa Docs Empresa
+      await Promise.all([cargarDocumentosEmpresa(empresaActual.id), cargarEmpresas()]);
+      setTimeout(() => {
+        switchModalTab(0); // Ir a "Docs Empresa"
+        renderFormDoc();   // Resetear formulario
+      }, 600);
+    } else {
+      mostrarMsgDoc('Error: ' + (r.errors || [r.error] || ['Error desconocido']).join(', '), 'error');
+      btn.disabled = false;
+      btn.textContent = '📎 Registrar Documento';
+    }
+  } catch(e) {
+    mostrarMsgDoc('Error de conexión: ' + e.message, 'error');
+    btn.disabled = false;
+    btn.textContent = '📎 Registrar Documento';
+  }
+}
+
+async function aprobarDocumento(id) {
+  if (!puedo('aprobarDocs')) return;
+  if (!confirm('¿Aprobar este documento?')) return;
+  try {
+    const r = await apiPost('/documento/aprobar', { documento_id: id, usuario: currentUser.email });
+    if (r?.success) {
+      mostrarToast('Documento aprobado');
+      if (empresaActual?.id) await cargarDocumentosEmpresa(empresaActual.id);
+      await cargarEmpresas();
+    } else {
+      alert('No se pudo aprobar: ' + (r.errors || [r.error]).join(', '));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function rechazarDocumento(id) {
+  if (!puedo('aprobarDocs')) return;
+  const motivo = prompt('Motivo de rechazo:');
+  if (!motivo) return;
+  try {
+    const r = await apiPost('/documento/rechazar', { documento_id: id, usuario: currentUser.email, motivo });
+    if (r?.success) {
+      mostrarToast('Documento rechazado', 'error');
+      if (empresaActual?.id) await cargarDocumentosEmpresa(empresaActual.id);
+      await cargarEmpresas();
+    } else {
+      alert('No se pudo rechazar: ' + (r.errors || [r.error]).join(', '));
+    }
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+function mostrarMsgDoc(msg, tipo) {
+  const el = $('fd-msg');
+  el.textContent = msg;
+  el.style.cssText = tipo === 'ok'
+    ? 'display:block;background:rgba(74,222,128,0.1);color:#4ade80;border:1px solid rgba(74,222,128,0.3);padding:10px 14px;border-radius:8px;font-size:13px'
+    : 'display:block;background:rgba(248,113,113,0.1);color:#f87171;border:1px solid rgba(248,113,113,0.3);padding:10px 14px;border-radius:8px;font-size:13px';
+}
+
+function switchModalTab(i) {
+  document.querySelectorAll('.modal-tab').forEach((t,idx) => t.classList.toggle('active', idx===i));
+  document.querySelectorAll('.modal-tab-content').forEach((c,idx) => c.classList.toggle('active', idx===i));
+  modalTabActivo = i;
+  if (i === 5) renderCargaMasiva();
+}
+
+// ══════════════════════════════════════════════════════════════
+// CARGA MASIVA
+// ══════════════════════════════════════════════════════════════
+const TIPOS_DOC_MAP = {
+  'formulario 931':1,'f931':1,'vep':50,'vep - pago electronico':50,
+  'comprobante de pago ss':51,'comprobante pago ss':51,
+  'planilla de asistencia':54,'nomina de empleados':56,'nomina f931':56,
+  'altas del mes':58,'bajas del mes':59,'factura del mes':60,
+  'art clausula no repeticion':5,'clausula no repeticion':5,
+  'cobertura art provincia':55,'seguros obligatorio':57,
+  'constancia afip':6,'acuse f931':2,'recibo pago f931':3,
+  'dni':7,'alta temprana afip':8,'art certificado afiliacion':10,
+  'recibo de sueldo firmado':12,'recibos de sueldo':52,'recibos sueldo sac':53,
+  'certificado antecedentes':13,'baja afip':14,
+  'tarjeta verde':16,'poliza seguro':18,'comprobante pago seguro':19,'vtv':20,
+};
+
+function renderCargaMasiva() {
+  if (!empresaActual || !puedo('registrarDoc')) return;
+  $('me-carga-masiva').innerHTML = `
+    <div style="margin-bottom:16px">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:12px">
+        Subí múltiples PDFs y la IA detecta tipo, fechas y notas automáticamente.<br>
+        <strong style="color:var(--text)">Intervención mínima:</strong> si algún PDF requiere recurso y no se detecta, solo ahí se te pedirá seleccionar.
+      </div>
+      <div class="upload-zone" onclick="$('masiva-file').click()" id="masiva-zone">
+        <input type="file" id="masiva-file" accept=".pdf" multiple onchange="procesarCargaMasiva(this)">
+        <div class="upload-icon">📄</div>
+        <div class="upload-text">Clic para seleccionar PDFs</div>
+        <div class="upload-sub">PDF — múltiples archivos</div>
+      </div>
+    </div>
+    <div id="masiva-preview" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div id="masiva-summary" style="font-size:13px;font-weight:600;color:var(--text)"></div>
+        <button class="btn btn-primary" onclick="ejecutarCargaMasiva()" id="btn-ejecutar-masiva">⬆ Registrar listos</button>
+      </div>
+      <div id="masiva-tabla" style="max-height:300px;overflow-y:auto"></div>
+    </div>
+    <div id="masiva-progreso" style="display:none;margin-top:12px">
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px" id="masiva-prog-text">Importando...</div>
+      <div style="background:rgba(255,255,255,0.08);border-radius:99px;height:8px;overflow:hidden">
+        <div id="masiva-prog-bar" style="height:100%;background:var(--blue);border-radius:99px;transition:width 0.3s;width:0%"></div>
+      </div>
+    </div>`;
+
+  // Drag & drop
+  setTimeout(() => {
+    const zone = $('masiva-zone');
+    const input = $('masiva-file');
+    if (!zone || !input) return;
+    zone.addEventListener('dragover', e => { e.preventDefault(); });
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) {
+        procesarMasivaFiles(e.dataTransfer.files);
+      }
+    });
+  }, 0);
+}
+
+let masivaRows = [];
+let masivaProcesando = false;
+let masivaSubiendo = false;
+
+const TIPOS_DOC_LABEL = {
+  1:'Formulario 931', 2:'Acuse presentación F.931', 3:'Recibo pago F.931', 5:'ART - Cláusula no repetición',
+  6:'Constancia inscripción AFIP', 7:'DNI', 8:'Alta temprana AFIP', 10:'ART - Certificado afiliación',
+  12:'Recibo de sueldo firmado', 13:'Certificado de Antecedentes', 14:'Baja de AFIP',
+  16:'Tarjeta Verde / Cédula', 18:'Póliza Seguro Automotor', 19:'Comprobante pago seguro', 20:'VTV - Verificación Técnica',
+  21:'DNI Socio', 22:'Seguro accidentes personales', 23:'Comprobante pago seguro (socio)', 24:'Certificado de Antecedentes (socio)',
+  50:'VEP - Pago electrónico', 51:'Comprobante pago SS', 52:'Recibos de sueldo', 53:'Recibos de sueldo SAC',
+  54:'Planilla asistencia', 55:'Cobertura ART (Provincia)', 56:'Nómina empleados F931',
+  57:'Seguros obligatorio', 58:'Altas del mes', 59:'Bajas del mes', 60:'Factura del mes',
+};
+
+const TIPOS_APLICA = {
+  empresa: new Set([1,2,3,5,6,50,51,54,55,56,57,58,59,60]),
+  empleado: new Set([7,8,10,12,13,14,52,53]),
+  vehiculo: new Set([16,18,19,20]),
+  socio: new Set([21,22,23,24]),
+};
+
+function tipoAplicaA(tipoId) {
+  if (!tipoId) return null;
+  if (TIPOS_APLICA.empresa.has(tipoId)) return 'empresa';
+  if (TIPOS_APLICA.empleado.has(tipoId)) return 'empleado';
+  if (TIPOS_APLICA.vehiculo.has(tipoId)) return 'vehiculo';
+  if (TIPOS_APLICA.socio.has(tipoId)) return 'socio';
+  return null;
+}
+
+function normalizarTexto(s) {
+  return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+
+function detectarRecursoPorNombre(tipo, filename) {
+  const lista = tipo === 'empleado' ? (recursosActuales.empleados||[])
+              : tipo === 'vehiculo' ? (recursosActuales.vehiculos||[])
+              : (recursosActuales.socios||[]);
+  if (!lista.length) return null;
+
+  const fname = (filename || '').toUpperCase();
+  const fnameDigits = fname.replace(/\D/g,'');
+  const fnameAlphaNum = fname.replace(/[^A-Z0-9]/g,'');
+
+  for (const r of lista) {
+    const ident = (r.identificador || '').toUpperCase();
+    if (!ident) continue;
+    const identDigits = ident.replace(/\D/g,'');
+    const identAlphaNum = ident.replace(/[^A-Z0-9]/g,'');
+
+    if (tipo === 'vehiculo') {
+      if (identAlphaNum && fnameAlphaNum.includes(identAlphaNum)) return r;
+    } else {
+      if (identDigits && fnameDigits.includes(identDigits)) return r;
+    }
+  }
+  return null;
+}
+
+function procesarCargaMasiva(input) {
+  const files = input.files;
+  if (!files?.length) return;
+  procesarMasivaFiles(files);
+}
+
+function procesarMasivaFiles(fileList) {
+  if (masivaProcesando || masivaSubiendo) {
+    alert('Hay un proceso en curso. Esperá a que termine antes de cargar nuevos PDFs.');
+    return;
+  }
+  const files = Array.from(fileList || []).filter(f => (f.type === 'application/pdf') || f.name.toLowerCase().endsWith('.pdf'));
+  if (!files.length) { alert('Seleccioná archivos PDF.'); return; }
+  masivaRows = files.map(f => ({
+    file: f,
+    nombre: f.name,
+    estado: 'pendiente_ia',
+    tipoId: null,
+    tipoNombre: null,
+    recursoId: null,
+    recursoNombre: null,
+    fecha_emision: null,
+    fecha_vencimiento: null,
+    notas: null,
+    entidad: null,
+    periodo: null,
+    confianza: null,
+    error: null,
+    base64: null,
+  }));
+  $('masiva-zone').classList.add('has-file');
+  $('masiva-preview').style.display = 'block';
+  renderMasivaTabla();
+  analizarMasivaPDFs();
+}
+
+function actualizarMasivaResumen() {
+  const total = masivaRows.length;
+  const listos = masivaRows.filter(r => r.estado === 'listo').length;
+  const pendientes = masivaRows.filter(r => r.estado === 'pendiente_recurso' || r.estado === 'pendiente_tipo').length;
+  const errores = masivaRows.filter(r => r.estado === 'error').length;
+  $('masiva-summary').innerHTML = `
+    <span style="color:var(--text)">${total} archivos</span>
+    · <span style="color:var(--green)">${listos} listos</span>
+    ${pendientes ? `· <span style="color:var(--yellow)">${pendientes} requieren acción</span>` : ''}
+    ${errores ? `· <span style="color:var(--red)">${errores} con error</span>` : ''}`;
+}
+
+function renderMasivaTabla() {
+  actualizarMasivaResumen();
+  const estadoLabel = {
+    pendiente_ia: 'Pendiente IA',
+    analizando: 'Analizando',
+    listo: 'Listo',
+    pendiente_tipo: 'Tipo sin detectar',
+    pendiente_recurso: 'Recurso requerido',
+    error: 'Error',
+  };
+  const estadoColor = {
+    pendiente_ia: 'var(--text3)',
+    analizando: '#93c5fd',
+    listo: '#4ade80',
+    pendiente_tipo: '#fbbf24',
+    pendiente_recurso: '#fbbf24',
+    error: '#f87171',
+  };
+
+  $('masiva-tabla').innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead><tr style="color:var(--text3);text-transform:uppercase;font-size:10px;letter-spacing:.05em">
+        <th style="text-align:left;padding:6px 8px">Archivo</th>
+        <th style="padding:6px 8px">Tipo</th>
+        <th style="padding:6px 8px">Emisión</th>
+        <th style="padding:6px 8px">Vencimiento</th>
+        <th style="padding:6px 8px">Recurso</th>
+        <th style="padding:6px 8px">Estado</th>
+      </tr></thead>
+      <tbody>${masivaRows.map((r,i) => {
+        const aplica = tipoAplicaA(r.tipoId);
+        const tipoLabel = r.tipoId ? (TIPOS_DOC_LABEL[r.tipoId] || r.tipoNombre || `ID ${r.tipoId}`) : '';
+        const tipoCell = r.tipoId
+          ? `<span style="color:var(--text)">${tipoLabel}</span><div style="font-size:10px;color:var(--text3)">ID ${r.tipoId}</div>`
+          : `<input type="number" min="1" style="width:90px" class="form-input" placeholder="ID" oninput="setMasivaTipo(${i}, this.value)">`;
+
+        let recursoCell = '—';
+        if (aplica && aplica !== 'empresa') {
+          const lista = aplica === 'empleado' ? (recursosActuales.empleados||[])
+                      : aplica === 'vehiculo' ? (recursosActuales.vehiculos||[])
+                      : (recursosActuales.socios||[]);
+          const options = ['<option value="">— Seleccionar —</option>']
+            .concat(lista.map(x => `<option value="${x.id}" ${String(x.id)===String(r.recursoId)?'selected':''}>${x.nombre} (${x.identificador})</option>`))
+            .join('');
+          recursoCell = `<select class="form-select" style="min-width:180px" onchange="setMasivaRecurso(${i}, this.value)">${options}</select>`;
+        }
+
+        return `
+          <tr style="border-top:1px solid rgba(255,255,255,0.06)${i%2===0?';background:rgba(255,255,255,0.02)':''}">
+            <td style="padding:7px 8px;color:var(--text)">${r.nombre}</td>
+            <td style="padding:7px 8px;text-align:left">${tipoCell}</td>
+            <td style="padding:7px 8px;text-align:center;color:var(--text2);font-family:monospace">${r.fecha_emision||'—'}</td>
+            <td style="padding:7px 8px;text-align:center;color:var(--text2);font-family:monospace">${r.fecha_vencimiento||'—'}</td>
+            <td style="padding:7px 8px;text-align:center">${recursoCell}</td>
+            <td style="padding:7px 8px;text-align:center;color:${estadoColor[r.estado]||'var(--text3)'}" title="${r.error||''}">${estadoLabel[r.estado]||r.estado}</td>
+          </tr>`;
+      }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function setMasivaTipo(idx, value) {
+  const r = masivaRows[idx];
+  const tipoId = parseInt(value || '');
+  if (!r) return;
+  if (!tipoId) { r.tipoId = null; r.estado = 'pendiente_tipo'; renderMasivaTabla(); return; }
+  r.tipoId = tipoId;
+  r.tipoNombre = TIPOS_DOC_LABEL[tipoId] || r.tipoNombre;
+  const aplica = tipoAplicaA(tipoId);
+  if (aplica && aplica !== 'empresa') {
+    const auto = detectarRecursoPorNombre(aplica, r.nombre);
+    if (auto) {
+      r.recursoId = auto.id;
+      r.recursoNombre = auto.nombre;
+      r.estado = 'listo';
+    } else {
+      r.estado = 'pendiente_recurso';
+    }
+  } else {
+    r.estado = 'listo';
+  }
+  renderMasivaTabla();
+}
+
+function setMasivaRecurso(idx, value) {
+  const r = masivaRows[idx];
+  if (!r) return;
+  r.recursoId = value || null;
+  if (!value) {
+    r.estado = 'pendiente_recurso';
+  } else {
+    r.estado = r.tipoId ? 'listo' : 'pendiente_tipo';
+  }
+  renderMasivaTabla();
+}
+
+async function analizarMasivaPDFs() {
+  if (masivaProcesando) return;
+  masivaProcesando = true;
+  const btn = $('btn-ejecutar-masiva');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando...'; }
+  $('masiva-progreso').style.display = 'block';
+  for (let i = 0; i < masivaRows.length; i++) {
+    const r = masivaRows[i];
+    if (r.estado !== 'pendiente_ia') continue;
+    r.estado = 'analizando';
+    renderMasivaTabla();
+    $('masiva-prog-text').textContent = `Analizando ${i+1} de ${masivaRows.length}...`;
+    $('masiva-prog-bar').style.width = `${Math.round((i/masivaRows.length)*100)}%`;
+    try {
+      const base64 = await fileToBase64(r.file);
+      r.base64 = base64;
+      const res = await apiPost('/analizar-pdf', {
+        empresa_id: empresaActual.id,
+        nombre_archivo: r.file.name,
+        tipo_mime: r.file.type,
+        contenido_base64: base64,
+      });
+      if (res?.success && res.resultado) {
+        const d = res.resultado;
+        const tipoId = parseInt(d.tipo_id || '') || TIPOS_DOC_MAP[normalizarTexto(d.tipo_documento || '')] || null;
+        r.tipoId = tipoId;
+        r.tipoNombre = d.tipo_documento || (tipoId ? TIPOS_DOC_LABEL[tipoId] : null);
+        r.fecha_emision = d.fecha_emision || null;
+        r.fecha_vencimiento = d.fecha_vencimiento || null;
+        r.notas = d.notas || null;
+        r.entidad = d.entidad || null;
+        r.periodo = d.periodo || null;
+        r.confianza = d.confianza || null;
+
+        if (!tipoId) {
+          r.estado = 'pendiente_tipo';
+        } else {
+          const aplica = tipoAplicaA(tipoId);
+          if (aplica && aplica !== 'empresa') {
+            const auto = detectarRecursoPorNombre(aplica, r.nombre);
+            if (auto) {
+              r.recursoId = auto.id;
+              r.recursoNombre = auto.nombre;
+              r.estado = 'listo';
+            } else {
+              r.estado = 'pendiente_recurso';
+            }
+          } else {
+            r.estado = 'listo';
+          }
+        }
+      } else {
+        r.estado = 'error';
+        r.error = res?.error || 'No se pudo analizar';
+      }
+    } catch (e) {
+      r.estado = 'error';
+      r.error = e.message;
+    }
+    renderMasivaTabla();
+  }
+  $('masiva-prog-bar').style.width = '100%';
+  $('masiva-prog-text').textContent = 'Análisis finalizado';
+  masivaProcesando = false;
+  if (btn) { btn.disabled = false; btn.textContent = '⬆ Registrar listos'; }
+}
+
+async function ejecutarCargaMasiva() {
+  if (masivaSubiendo) return;
+  const filas = masivaRows.filter(r => r.estado === 'listo');
+  if (!filas.length) { alert('No hay documentos listos para registrar'); return; }
+  masivaSubiendo = true;
+  $('btn-ejecutar-masiva').disabled = true;
+  $('masiva-progreso').style.display = 'block';
+  let ok = 0, err = 0;
+  for (let i = 0; i < filas.length; i++) {
+    const r = filas[i];
+    $('masiva-prog-text').textContent = `Importando ${i+1} de ${filas.length}...`;
+    $('masiva-prog-bar').style.width = `${Math.round((i/filas.length)*100)}%`;
+    try {
+      const base64 = r.base64 || await fileToBase64(r.file);
+      const notas = [r.notas, r.entidad ? `Entidad: ${r.entidad}` : null, r.periodo ? `Periodo: ${r.periodo}` : null].filter(Boolean).join(' · ') || null;
+      const res = await apiPost('/documento', {
+        tipo_documento_id: r.tipoId,
+        empresa_id: empresaActual.id,
+        recurso_id: r.recursoId || null,
+        fecha_emision: r.fecha_emision || null,
+        fecha_vencimiento: r.fecha_vencimiento || null,
+        archivo_nombre: r.file?.name || null,
+        archivo_base64: base64,
+        archivo_mime: r.file?.type || 'application/pdf',
+        archivo_size: r.file?.size || null,
+        notas,
+        registrado_por: currentUser.email,
+      });
+      if (res?.success) ok++; else err++;
+    } catch { err++; }
+  }
+  $('masiva-prog-bar').style.width = '100%';
+  $('masiva-prog-text').innerHTML = `<span style="color:var(--green)">✅ ${ok} importados correctamente</span>${err > 0 ? ` · <span style="color:var(--red)">${err} errores</span>` : ''}`;
+  await Promise.all([cargarDocumentosEmpresa(empresaActual.id), cargarEmpresas()]);
+  masivaRows = [];
+  setTimeout(() => switchModalTab(0), 1500);
+  masivaSubiendo = false;
+}
+
+// ══════════════════════════════════════════════════════════════
+// AGENTE IA — LECTURA DE PDF
+// ══════════════════════════════════════════════════════════════
+async function analizarConIA() {
+  const archivo = $('fd-file')?.files[0];
+  if (!archivo) return;
+  const btn = $('btn-ia');
+  const res = $('fd-ia-result');
+  btn.disabled = true;
+  btn.textContent = '⏳ Analizando...';
+  res.style.display = 'block';
+  res.textContent = 'Enviando documento al agente IA...';
+  try {
+    const base64 = await fileToBase64(archivo);
+    const r = await apiPost('/analizar-pdf', {
+      empresa_id: empresaActual.id,
+      nombre_archivo: archivo.name,
+      tipo_mime: archivo.type,
+      contenido_base64: base64,
+    });
+    if (r?.resultado) {
+      const d = r.resultado;
+      res.innerHTML = `<strong>🤖 IA detectó:</strong><br>
+        ${d.tipo_documento ? `Tipo: <strong>${d.tipo_documento}</strong><br>` : ''}
+        ${d.fecha_emision ? `Emisión: <strong>${d.fecha_emision}</strong><br>` : ''}
+        ${d.fecha_vencimiento ? `Vencimiento: <strong>${d.fecha_vencimiento}</strong><br>` : ''}
+        ${d.entidad ? `Entidad: <strong>${d.entidad}</strong><br>` : ''}
+        ${d.notas ? `Notas: ${d.notas}` : ''}`;
+      // Auto-completar campos si la IA los detectó
+      if (d.tipo_id && $('fd-tipo')) { $('fd-tipo').value = d.tipo_id + '|null'; actualizarRecursos(); }
+      if (d.fecha_emision && $('fd-emision')) $('fd-emision').value = d.fecha_emision;
+      if (d.fecha_vencimiento && $('fd-vence')) $('fd-vence').value = d.fecha_vencimiento;
+      if (d.notas && $('fd-notas')) $('fd-notas').value = d.notas;
+    } else {
+      res.textContent = '⚠ El agente no pudo extraer información del documento.';
+    }
+  } catch(e) {
+    res.textContent = '⚠ Agente IA no disponible: ' + e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = '🤖 Analizar con IA';
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = e => resolve(e.target.result.split(',')[1]);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+async function analizarComplianceIA(pregunta) {
+  if (!empresaActual) return;
+  const btn = $('btn-compliance-ia');
+  const res = $('compliance-ia-result');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando...'; }
+  res.style.display = 'block';
+  res.innerHTML = '<span style="color:var(--text3)">Consultando agente IA...</span>';
+  try {
+    const r = await apiPost('/compliance-ia', { empresa_id: empresaActual.id, pregunta: pregunta || null });
+    if (r?.success && r.analisis) {
+      const a = r.analisis;
+      const colorEstadoIA = { critico:'#f87171', deficiente:'#fb923c', regular:'#fbbf24', bueno:'#4ade80', excelente:'#22d3ee' };
+      const c = colorEstadoIA[a.estado_general] || '#94a3b8';
+      res.innerHTML = `
+        <div style="background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.25);border-radius:10px;padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <span style="font-weight:700;color:#c4b5fd;font-size:13px">🤖 Análisis IA</span>
+            <span style="color:${c};font-weight:700;font-size:12px;background:${c}22;padding:2px 8px;border-radius:99px;border:1px solid ${c}44">${(a.estado_general||'').toUpperCase()} · ${a.puntaje||0}/100</span>
+          </div>
+          <div style="color:var(--text2);margin-bottom:8px;font-size:12px">${a.resumen || ''}</div>
+          ${a.alertas?.length ? `<div style="color:#f87171;font-size:11px;margin-bottom:6px"><strong>⚠ Alertas:</strong><br>${a.alertas.map(x=>'• '+x).join('<br>')}</div>` : ''}
+          ${a.docs_faltantes?.length ? `<div style="color:#fb923c;font-size:11px;margin-bottom:6px"><strong>📋 Faltantes:</strong><br>${a.docs_faltantes.map(x=>'• '+x).join('<br>')}</div>` : ''}
+          ${a.recomendaciones?.length ? `<div style="color:#4ade80;font-size:11px;margin-bottom:6px"><strong>✅ Recomendaciones:</strong><br>${a.recomendaciones.map(x=>'• '+x).join('<br>')}</div>` : ''}
+          ${a.respuesta_pregunta ? `<div style="color:#c4b5fd;font-size:12px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)"><strong>Respuesta:</strong> ${a.respuesta_pregunta}</div>` : ''}
+          <div style="margin-top:10px;display:flex;gap:6px">
+            <input id="ia-pregunta" class="form-input" placeholder="Hacé una pregunta específica..." style="font-size:11px;padding:6px 10px;flex:1">
+            <button onclick="analizarComplianceIA($('ia-pregunta').value)" style="padding:6px 10px;border-radius:6px;border:1px solid rgba(167,139,250,0.4);background:rgba(167,139,250,0.15);color:#c4b5fd;font-size:11px;cursor:pointer;white-space:nowrap">Preguntar</button>
+          </div>
+        </div>`;
+    } else {
+      const msg = extraerMensajeErrorIA(r?.error) || 'No se pudo obtener el análisis';
+      res.innerHTML = `<span style="color:#f87171">${msg}</span>`;
+    }
+  } catch(e) {
+    res.innerHTML = `<span style="color:#f87171">Error: ${e.message}</span>`;
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '🤖 Análisis IA'; }
+}
+
+function extraerMensajeErrorIA(err) {
+  if (!err) return null;
+  const clean = String(err).replace(/\\"/g, '"');
+  const m = clean.match(/"message":"([^"]+)"/);
+  return m ? m[1] : String(err);
+}
+
+// ══════════════════════════════════════════════════════════════
+// VENCIMIENTOS
+// ══════════════════════════════════════════════════════════════
+async function cargarVencimientos() {
+  try {
+    const d = await api('/vencimientos');
+    vencData = d.data || [];
+    let r  = d.resumen || {};
+
+    if (currentUser?.rol === 'empresa' && currentUser?.empresa_id) {
+      vencData = vencData.filter(v => String(v.empresa_id) === String(currentUser.empresa_id));
+      const resumen = { criticos: 0, urgentes: 0, proximos: 0 };
+      vencData.forEach(v => {
+        const a = colorAlerta(parseInt(v.dias_restantes) || 0);
+        if (a.label === 'CRITICO') resumen.criticos++;
+        else if (a.label === 'URGENTE') resumen.urgentes++;
+        else resumen.proximos++;
+      });
+      r = resumen;
+    }
+
+    $('vs-criticos').textContent = r.criticos || 0;
+    $('vs-urgentes').textContent = r.urgentes || 0;
+    $('vs-proximos').textContent = r.proximos || 0;
+    $('ds-criticos').textContent = r.criticos || 0;
+
+    const prefs = getPrefs();
+    const badgeEl = $('badge-critico');
+    if (r.criticos > 0 && prefs.alertas !== false) {
+      badgeEl.textContent = `🔔 ${r.criticos} crítico${r.criticos > 1 ? 's' : ''}`;
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.classList.add('hidden');
+    }
+
+    renderVencimientos();
+    renderDashVencimientos();
+  } catch(e) {
+    $('lista-vencimientos').innerHTML = `<div class="error-banner">Error: ${e.message}</div>`;
+  }
+}
+
+function renderVencRow(v) {
+  const a = colorAlerta(parseInt(v.dias_restantes) || 0);
+  return `<div class="venc-row" style="background:${a.bg};border:1px solid ${a.color}33">
+    <div>
+      <div style="font-weight:600;font-size:13px">${v.tipo_documento}</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">${v.razon_social}${v.recurso_nombre ? ' — ' + v.recurso_nombre : ''}</div>
+    </div>
+    <div style="font-size:12px;color:rgba(255,255,255,0.5);font-family:monospace">📅 ${fmt(v.fecha_vencimiento)}</div>
+    <div style="font-size:13px;font-weight:700;color:${a.color}">${v.dias_restantes} días</div>
+    <span class="badge" style="color:${a.color};border:1px solid ${a.color}55;font-size:10px">${a.label}</span>
+  </div>`;
+}
+
+function renderVencimientos() {
+  $('lista-vencimientos').innerHTML = vencData.length
+    ? [...vencData].sort((a,b) => a.dias_restantes - b.dias_restantes).map(renderVencRow).join('')
+    : '<div class="empty"><div class="empty-icon">✅</div>Sin vencimientos en los próximos 30 días</div>';
+}
+function renderDashVencimientos() {
+  const top = [...vencData].sort((a,b) => a.dias_restantes - b.dias_restantes).slice(0, 6);
+  $('dash-vencimientos').innerHTML = top.length
+    ? top.map(renderVencRow).join('')
+    : '<div class="empty"><div class="empty-icon">✅</div>Sin vencimientos en los próximos 30 días</div>';
+}
+
+// ══════════════════════════════════════════════════════════════
+// AFIP — URL CORREGIDA
+// ══════════════════════════════════════════════════════════════
+async function consultarAFIP() {
+  const cuit = $('afip-cuit').value.trim();
+  if (!cuit) return;
+  $('btn-afip').disabled = true;
+  $('btn-afip').textContent = 'Consultando…';
+  $('afip-resultado').innerHTML = '<div class="spinner"><div class="spin"></div></div>';
+  $('afip-resultado').classList.remove('hidden');
+
+  try {
+    // URL correcta: /webhook/afip/:cuit
+    const d = await api(`/afip?cuit=${encodeURIComponent(cuit)}`);
+
+    if (!d.success) {
+      $('afip-resultado').innerHTML = `<div class="error-banner">⚠ ${d.error || 'CUIT no encontrado o inválido'}</div>`;
+      return;
+    }
+
+    const afip  = d.afip;
+    const local = d.datos_sistema;
+    let html = '<div class="card">';
+
+    const nombreAfip = afip?.razon_social || local?.razon_social || d.cuit;
+    const activo = afip?.activo !== false;
+
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <div>
+        <div style="font-size:18px;font-weight:800">${nombreAfip}</div>
+        <div style="font-size:12px;color:var(--text3);font-family:monospace;margin-top:4px">CUIT ${d.cuit}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-direction:column;align-items:flex-end">
+        ${afip ? (activo ? badge('ACTIVO EN AFIP','#4ade80','rgba(74,222,128,0.1)') : badge('INACTIVO EN AFIP','#f87171','rgba(248,113,113,0.1)')) : badge('AFIP NO DISPONIBLE','#fbbf24','rgba(251,191,36,0.1)')}
+        ${d.en_sistema ? badge('EN SISTEMA','#60a5fa','rgba(96,165,250,0.1)') : badge('NO REGISTRADO','rgba(255,255,255,0.3)','rgba(255,255,255,0.05)')}
+      </div>
+    </div>`;
+
+    if (local) {
+      html += `<div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:14px;margin-bottom:16px">
+        <div style="font-size:11px;color:#60a5fa;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">📋 Datos en DocControl</div>
+        <div class="afip-field"><span class="afip-key">Estado en sistema</span><span class="afip-val">${local.estado?.toUpperCase()}</span></div>
+        <div class="afip-field"><span class="afip-key">Docs aprobados</span><span class="afip-val">${local.docs_aprobados} de ${local.docs_total}</span></div>
+        <div class="afip-field"><span class="afip-key">Cumplimiento</span><span class="afip-val" style="color:${local.cumplimiento>=80?'#4ade80':local.cumplimiento>=60?'#fbbf24':'#f87171'}">${local.cumplimiento}%</span></div>
+      </div>`;
+    }
+
+    if (afip) {
+      html += `<div class="afip-panel">
+        <div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">🔍 Datos AFIP — Padrón v4</div>
+        ${[
+          ['Tipo persona',    afip.tipo_persona],
+          ['Estado clave',    afip.estado_clave],
+          ['Tipo clave',      afip.tipo_clave],
+          ['Domicilio fiscal',afip.domicilio_fiscal],
+          ['Monotributo',     afip.inscripcion_monotributo ? '✅ Inscripto' : '❌ No inscripto'],
+          ['IVA',             afip.inscripcion_iva         ? '✅ Inscripto' : '❌ No inscripto'],
+          ['Ganancias',       afip.inscripcion_ganancias   ? '✅ Inscripto' : '❌ No inscripto'],
+          ['Consultado',      new Date(afip.consultado_en).toLocaleString('es-AR')],
+        ].map(([k,v]) => `<div class="afip-field"><span class="afip-key">${k}</span><span class="afip-val">${v||'—'}</span></div>`).join('')}
+      </div>`;
+      if (afip.actividades?.length) {
+        html += `<div style="margin-top:14px">
+          <div style="font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">Actividades declaradas</div>
+          ${afip.actividades.map(a => `<div style="font-size:12px;color:var(--text2);padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05)">${a.codigo} — ${a.descripcion}</div>`).join('')}
+        </div>`;
+      }
+    } else if (d.afip_error) {
+      html += `<div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);border-radius:10px;padding:14px;margin-top:12px">
+        <div style="font-size:12px;color:#fbbf24;font-weight:600;margin-bottom:4px">⚠ AFIP no disponible en este momento</div>
+        <div style="font-size:11px;color:var(--text3)">${d.afip_error}</div>
+        ${local ? '<div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:6px">Los datos del sistema DocControl se muestran arriba.</div>' : ''}
+      </div>`;
+    }
+
+    html += '</div>';
+    $('afip-resultado').innerHTML = html;
+
+  } catch(e) {
+    $('afip-resultado').innerHTML = `<div class="error-banner">⚠ Error de conexión con n8n: ${e.message} — verificá que el stack Docker esté corriendo.</div>`;
+  } finally {
+    $('btn-afip').disabled = false;
+    $('btn-afip').textContent = 'Consultar';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// NUEVA EMPRESA
+// ══════════════════════════════════════════════════════════════
+function abrirModalEmpresa() {
+  if (!puedo('crearEmpresa')) return;
+  mostrarModal('modal-nueva-empresa');
+  $('ne-error').classList.add('hidden');
+}
+async function crearEmpresa() {
+  const body = {
+    razon_social:   $('ne-razon').value.trim(),
+    cuit:           $('ne-cuit').value.trim(),
+    email_contacto: $('ne-email').value.trim(),
+    telefono:       $('ne-tel').value.trim(),
+    rubro:          $('ne-rubro').value.trim() || null,
+  };
+  if (!body.razon_social || !body.cuit) {
+    $('ne-error').textContent = 'Razón social y CUIT son obligatorios.';
+    $('ne-error').classList.remove('hidden');
+    return;
+  }
+  $('ne-btn').disabled = true;
+  $('ne-btn').textContent = 'Creando…';
+  try {
+    const r = await apiPost('/empresa', body);
+    if (r.success) {
+      cerrarModal('modal-nueva-empresa');
+      await cargarEmpresas();
+    } else {
+      $('ne-error').textContent = (r.errors || []).join(', ');
+      $('ne-error').classList.remove('hidden');
+    }
+  } catch(e) {
+    $('ne-error').textContent = e.message;
+    $('ne-error').classList.remove('hidden');
+  } finally {
+    $('ne-btn').disabled = false;
+    $('ne-btn').textContent = 'Crear Empresa';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// USUARIOS — CRUD REAL (localStorage)
+// ══════════════════════════════════════════════════════════════
+let filtroUsuarioRol = 'todos';
+
+function setFiltroUsuario(btn) {
+  document.querySelectorAll('[data-uf]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filtroUsuarioRol = btn.dataset.uf;
+  renderUsuarios();
+}
+
+function renderUsuarios() {
+  const lista = getUsuarios();
+  const q = ($('search-usuario')?.value || '').toLowerCase();
+
+  // Stats
+  ['admin','auditor','visualizador','empresa'].forEach(r => {
+    const el = $('u-stat-' + r);
+    if (el) el.textContent = lista.filter(u => u.rol === r && u.activo).length;
+  });
+
+  const filtrada = lista.filter(u => {
+    const match = u.nombre.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+    return match && (filtroUsuarioRol === 'todos' || u.rol === filtroUsuarioRol);
+  });
+
+  const colRol = { admin:'#3b82f6', auditor:'#a78bfa', visualizador:'#22d3ee', empresa:'#4ade80' };
+  const rolLabel = { admin:'Admin', auditor:'Auditor', visualizador:'Visualizador', empresa:'Empresa' };
+
+  $('lista-usuarios').innerHTML = filtrada.length ? filtrada.map(u => {
+    const col = colRol[u.rol] || '#94a3b8';
+    const initial = u.nombre[0]?.toUpperCase() || '?';
+    const esSelf  = u.id === currentUser?.id;
+    const empName = u.empresa_id
+      ? (empresasData.find(e => String(e.id) === String(u.empresa_id))?.razon_social || `Empresa ${u.empresa_id}`)
+      : (u.rol === 'empresa' ? 'No asignada' : '');
+    return `<div class="user-row ${u.activo ? '' : 'inactive'}">
+      <div class="user-info">
+        <div class="user-avatar" style="background:${col}22;color:${col}">${initial}</div>
+        <div>
+          <div style="font-weight:700;font-size:14px">${u.nombre} ${esSelf ? '<span style="font-size:10px;color:var(--text3)">(vos)</span>' : ''}</div>
+          <div style="font-size:12px;color:var(--text3)">${u.email}</div>
+          ${empName ? `<div style="font-size:11px;color:var(--text2);margin-top:2px">Empresa: ${empName}</div>` : ''}
+          ${!u.activo ? '<div style="font-size:11px;color:#f87171;margin-top:2px">DESACTIVADO</div>' : ''}
+          ${u.ultimoAcceso ? `<div style="font-size:10px;color:var(--text3);margin-top:1px">Último acceso: ${fmtDT(u.ultimoAcceso)}</div>` : ''}
+        </div>
+      </div>
+      <div class="user-actions">
+        <span class="badge role-${u.rol}">${rolLabel[u.rol] || u.rol}</span>
+        ${!esSelf ? `
+          <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="editarUsuario('${u.id}')">Editar</button>
+          <button class="btn ${u.activo ? 'btn-red' : 'btn-green'}" style="padding:6px 12px;font-size:12px" onclick="toggleUsuario('${u.id}')">${u.activo ? 'Desactivar' : 'Activar'}</button>
+        ` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty"><div class="empty-icon">👤</div>Sin resultados</div>';
+}
+
+function updateUsuarioRolUI() {
+  const selRol = $('nu-rol');
+  const group = $('nu-empresa-group');
+  const selEmp = $('nu-empresa');
+  if (!selRol || !group || !selEmp) return;
+  const rol = selRol.value;
+  if (rol !== 'empresa') {
+    group.classList.add('hidden');
+    return;
+  }
+  group.classList.remove('hidden');
+  const current = selEmp.value;
+  const opts = ['<option value="">— Seleccionar empresa —</option>'];
+  if (empresasData.length) {
+    empresasData.forEach(e => {
+      opts.push(`<option value="${e.id}">${e.razon_social} (${e.cuit})</option>`);
+    });
+  } else {
+    opts.push('<option value="">(Sin empresas cargadas)</option>');
+  }
+  selEmp.innerHTML = opts.join('');
+  if (current) selEmp.value = current;
+}
+
+function abrirModalUsuario() {
+  $('nu-titulo').textContent   = '+ Nuevo Usuario';
+  $('nu-nombre').value         = '';
+  $('nu-email').value          = '';
+  $('nu-pass').value           = '';
+  $('nu-rol').value            = 'visualizador';
+  $('nu-empresa').value        = '';
+  $('nu-edit-id').value        = '';
+  $('nu-btn').textContent      = 'Crear Usuario';
+  $('nu-pass-group').classList.remove('hidden');
+  $('nu-error').classList.add('hidden');
+  updateUsuarioRolUI();
+  mostrarModal('modal-nuevo-usuario');
+}
+
+function editarUsuario(id) {
+  const u = getUsuarios().find(u => u.id === id);
+  if (!u) return;
+  $('nu-titulo').textContent   = 'Editar Usuario';
+  $('nu-nombre').value         = u.nombre;
+  $('nu-email').value          = u.email;
+  $('nu-pass').value           = '';
+  $('nu-rol').value            = u.rol;
+  updateUsuarioRolUI();
+  $('nu-empresa').value        = u.empresa_id || '';
+  $('nu-edit-id').value        = u.id;
+  $('nu-btn').textContent      = 'Guardar cambios';
+  $('nu-pass-group').classList.remove('hidden');
+  $('nu-error').classList.add('hidden');
+  mostrarModal('modal-nuevo-usuario');
+}
+
+function guardarUsuario() {
+  const nombre   = $('nu-nombre').value.trim();
+  const email    = $('nu-email').value.trim().toLowerCase();
+  const pass     = $('nu-pass').value;
+  const rol      = $('nu-rol').value;
+  const empresaId = $('nu-empresa').value;
+  const editId   = $('nu-edit-id').value;
+  const errEl    = $('nu-error');
+
+  if (!nombre || !email) { errEl.textContent = 'Nombre y email son obligatorios.'; errEl.classList.remove('hidden'); return; }
+  if (!editId && !pass)  { errEl.textContent = 'La contraseña es obligatoria para nuevos usuarios.'; errEl.classList.remove('hidden'); return; }
+  if (!editId && pass.length < 6) { errEl.textContent = 'La contraseña debe tener al menos 6 caracteres.'; errEl.classList.remove('hidden'); return; }
+  if (rol === 'empresa' && !empresaId) { errEl.textContent = 'Seleccioná la empresa asociada.'; errEl.classList.remove('hidden'); return; }
+
+  let lista = getUsuarios();
+
+  if (editId) {
+    // Editar existente
+    lista = lista.map(u => {
+      if (u.id !== editId) return u;
+      return { ...u, nombre, email, rol, empresa_id: rol === 'empresa' ? empresaId : null, ...(pass ? { password: pass } : {}) };
+    });
+  } else {
+    // Verificar email duplicado
+    if (lista.some(u => u.email === email)) {
+      errEl.textContent = 'Ya existe un usuario con ese email.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    const colRol = { admin:'#3b82f6', auditor:'#a78bfa', visualizador:'#22d3ee', empresa:'#4ade80' };
+    lista.push({
+      id:      genId(),
+      nombre, email, password: pass, rol,
+      empresa_id: rol === 'empresa' ? empresaId : null,
+      color:   colRol[rol] || '#94a3b8',
+      activo:  true,
+      creado:  new Date().toISOString(),
+    });
+  }
+
+  setUsuarios(lista);
+  cerrarModal('modal-nuevo-usuario');
+  renderUsuarios();
+  // Actualizar header si se editó el usuario propio
+  if (editId === currentUser?.id) {
+    currentUser = lista.find(u => u.id === editId);
+    localStorage.setItem('dc_session', JSON.stringify({ id: currentUser.id, email: currentUser.email }));
+    updateHeader();
+    renderPerfil();
+  }
+}
+
+function toggleUsuario(id) {
+  let lista = getUsuarios();
+  lista = lista.map(u => u.id === id ? { ...u, activo: !u.activo } : u);
+  setUsuarios(lista);
+  renderUsuarios();
+}
+
+// ═════════════════════════════════════════════════════════════════
+// REGLAS
+// ═════════════════════════════════════════════════════════════════
+async function cargarReglas() {
+  const listEl = $('lista-reglas');
+  if (!listEl) return;
+  listEl.innerHTML = '<div class="spinner"><div class="spin"></div></div>';
+  try {
+    const r = await api('/reglas');
+    reglasData = r.data || r.reglas || r || [];
+    renderReglas();
+  } catch (e) {
+    listEl.innerHTML = `<div class="error-banner">Error cargando reglas: ${e.message}</div>`;
+  }
+}
+
+function renderReglas() {
+  const listEl = $('lista-reglas');
+  if (!listEl) return;
+  if (!Array.isArray(reglasData) || reglasData.length === 0) {
+    listEl.innerHTML = '<div class="empty"><div class="empty-icon">📌</div>Sin reglas configuradas</div>';
+    return;
+  }
+  const aplicaLabel = { empresa:'Empresa', empleado:'Empleado', vehiculo:'Vehículo', socio_monotributista:'Socio' };
+  listEl.innerHTML = reglasData.map(r => {
+    const oblig = r.obligatorio === true || r.obligatorio === 1 || r.obligatorio === '1' || r.obligatorio === 't';
+    const activo = r.activo === undefined ? true : (r.activo === true || r.activo === 1 || r.activo === '1' || r.activo === 't');
+    const tipoId = r.tipo_documento_id || r.tipo_id;
+    const tipoLabel = r.tipo_documento_nombre ? `${r.tipo_documento_nombre} (ID ${tipoId})` : `Doc ${tipoId || '—'}`;
+    return `<div class="doc-row" style="gap:10px">
+      <div>
+        <div class="doc-name">${r.rubro || '—'} · ${tipoLabel}</div>
+        <div class="doc-meta" style="margin-top:6px">
+          <span class="badge" style="text-transform:none;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);color:#93c5fd">
+            ${aplicaLabel[r.aplica_a] || r.aplica_a || 'Empresa'}
+          </span>
+          <span class="badge" style="text-transform:none;background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.35);color:#4ade80">
+            ${oblig ? 'Obligatorio' : 'Opcional'}
+          </span>
+          ${activo ? '' : `<span class="badge" style="text-transform:none;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.35);color:#94a3b8">Inactiva</span>`}
+        </div>
+      </div>
+      <div style="margin-left:auto">
+        <button class="btn btn-red" style="padding:4px 10px;font-size:11px" onclick="eliminarRegla('${r.id}')">Eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function crearRegla() {
+  const rubro = $('rg-rubro').value.trim();
+  const tipoId = parseInt($('rg-tipo').value);
+  const aplica = $('rg-aplica').value;
+  const obligatorio = $('rg-obligatorio').checked;
+  if (!rubro || !tipoId) {
+    mostrarMsgRegla('Completá rubro y tipo de documento.', false);
+    return;
+  }
+  try {
+    const r = await apiPost('/regla', {
+      rubro,
+      tipo_documento_id: tipoId,
+      aplica_a: aplica,
+      obligatorio,
+    });
+    if (r?.success) {
+      $('rg-rubro').value = '';
+      $('rg-tipo').value = '';
+      $('rg-obligatorio').checked = true;
+      mostrarMsgRegla('Regla creada correctamente.', true);
+      cargarReglas();
+    } else {
+      mostrarMsgRegla((r?.errors || r?.error || 'No se pudo crear la regla.').toString(), false);
+    }
+  } catch (e) {
+    mostrarMsgRegla(e.message, false);
+  }
+}
+
+async function eliminarRegla(id) {
+  if (!confirm('¿Eliminar esta regla?')) return;
+  try {
+    let r;
+    try {
+      r = await apiDelete(`/regla?id=${encodeURIComponent(id)}`);
+    } catch {
+      r = await apiPost('/regla-eliminar', { id });
+    }
+    if (r?.success) {
+      mostrarMsgRegla('Regla eliminada.', true);
+      cargarReglas();
+    } else {
+      mostrarMsgRegla((r?.errors || r?.error || 'No se pudo eliminar la regla.').toString(), false);
+    }
+  } catch (e) {
+    mostrarMsgRegla(e.message, false);
+  }
+}
+
+function mostrarMsgRegla(msg, ok) {
+  const el = $('rg-msg');
+  if (!el) return;
+  el.innerHTML = `<div class="${ok ? 'success-banner' : 'error-banner'}">${msg}</div>`;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PERFIL
+// ══════════════════════════════════════════════════════════════
+function renderPerfil() {
+  if (!currentUser) return;
+  const u = currentUser;
+  const colRol  = { admin:'#3b82f6', auditor:'#a78bfa', visualizador:'#22d3ee', empresa:'#4ade80' };
+  const rolLabel = { admin:'Admin', auditor:'Auditor', visualizador:'Visualizador', empresa:'Empresa' };
+  const col = colRol[u.rol] || '#94a3b8';
+  const initial = u.nombre[0].toUpperCase();
+
+  const avBig = $('pf-avatar-big');
+  avBig.textContent = initial;
+  avBig.style.background = col + '22';
+  avBig.style.color = col;
+
+  $('pf-name').textContent  = u.nombre;
+  $('pf-email').textContent = u.email;
+
+  const rolBadge = $('pf-role-badge');
+  rolBadge.textContent = rolLabel[u.rol] || u.rol;
+  rolBadge.className   = 'profile-role-badge role-' + u.rol;
+
+  $('pf-last-login').textContent = u.ultimoAcceso ? fmtDT(u.ultimoAcceso) : 'Primera sesión';
+  $('pf-created').textContent    = u.creado ? fmt(u.creado) : '—';
+
+  $('pf-nombre-input').value = u.nombre;
+  $('pf-email-input').value  = u.email;
+
+  // Cargar prefs
+  const prefs = getPrefs();
+  if (prefs.alertas     !== undefined) $('pref-alertas').checked     = prefs.alertas;
+  if (prefs.autorefresh !== undefined) $('pref-autorefresh').checked = prefs.autorefresh;
+  if (prefs.afipNota    !== undefined) $('pref-afip-nota').checked   = prefs.afipNota;
+}
+
+function guardarPerfil() {
+  const nombre = $('pf-nombre-input').value.trim();
+  const msgEl  = $('pf-msg');
+  if (!nombre) {
+    msgEl.innerHTML = '<div class="error-banner">El nombre no puede estar vacío.</div>';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+  let lista = getUsuarios();
+  lista = lista.map(u => u.id === currentUser.id ? { ...u, nombre } : u);
+  setUsuarios(lista);
+  currentUser = { ...currentUser, nombre };
+  localStorage.setItem('dc_session', JSON.stringify({ id: currentUser.id, email: currentUser.email }));
+  updateHeader();
+  renderPerfil();
+  msgEl.innerHTML = '<div class="success-banner">✅ Perfil actualizado correctamente.</div>';
+  msgEl.classList.remove('hidden');
+  setTimeout(() => msgEl.classList.add('hidden'), 3000);
+}
+
+function medirPassword(val) {
+  const bar = $('pass-strength-bar');
+  let score = 0;
+  if (val.length >= 8)               score++;
+  if (/[A-Z]/.test(val))             score++;
+  if (/[0-9]/.test(val))             score++;
+  if (/[^A-Za-z0-9]/.test(val))      score++;
+  const colores = ['#f87171','#fb923c','#fbbf24','#4ade80'];
+  bar.style.width   = (score * 25) + '%';
+  bar.style.background = colores[score - 1] || '#f87171';
+}
+
+function cambiarPassword() {
+  const old     = $('pf-pass-old').value;
+  const nuevo   = $('pf-pass-new').value;
+  const confirm = $('pf-pass-conf').value;
+  const msgEl   = $('pf-pass-msg');
+
+  if (!old || !nuevo || !confirm) {
+    msgEl.innerHTML = '<div class="error-banner">Completá todos los campos.</div>';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+  const u = getUsuarios().find(u => u.id === currentUser.id);
+  if (u.password !== old) {
+    msgEl.innerHTML = '<div class="error-banner">La contraseña actual es incorrecta.</div>';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+  if (nuevo.length < 6) {
+    msgEl.innerHTML = '<div class="error-banner">La nueva contraseña debe tener al menos 6 caracteres.</div>';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+  if (nuevo !== confirm) {
+    msgEl.innerHTML = '<div class="error-banner">Las contraseñas no coinciden.</div>';
+    msgEl.classList.remove('hidden');
+    return;
+  }
+
+  let lista = getUsuarios();
+  lista = lista.map(u => u.id === currentUser.id ? { ...u, password: nuevo } : u);
+  setUsuarios(lista);
+
+  $('pf-pass-old').value  = '';
+  $('pf-pass-new').value  = '';
+  $('pf-pass-conf').value = '';
+  $('pass-strength-bar').style.width = '0%';
+
+  msgEl.innerHTML = '<div class="success-banner">✅ Contraseña cambiada correctamente.</div>';
+  msgEl.classList.remove('hidden');
+  setTimeout(() => msgEl.classList.add('hidden'), 3000);
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODALES
+// ══════════════════════════════════════════════════════════════
+function mostrarModal(id) { $(id).classList.remove('hidden'); }
+function cerrarModal(id)  { $(id).classList.add('hidden'); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(m => m.classList.add('hidden'));
+});
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.add('hidden'); });
+});
+
+// ══════════════════════════════════════════════════════════════
+// ARRANQUE
+// ══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  seedUsuarios();
+
+  // Vista QR directa
+  const qs = new URLSearchParams(window.location.search);
+  const qrId = qs.get('qr');
+  if (qrId) {
+    initQRView(qrId, qs.get('tipo'));
+    return;
+  }
+
+  $('nu-rol')?.addEventListener('change', updateUsuarioRolUI);
+
+  if (checkSession()) {
+    $('login-screen').classList.add('hidden');
+    initApp();
+  }
+  // Si no hay sesión, el login-screen queda visible
+});
+</script>
+</body>
+</html>

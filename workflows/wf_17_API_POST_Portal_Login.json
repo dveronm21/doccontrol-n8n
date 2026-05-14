@@ -1,0 +1,404 @@
+{
+  "name": "API - POST Portal Login Contratista",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "portal-login",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook POST /portal-login",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "wh-portal-login"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\nconst cuit = (b.cuit || '').toString().replace(/[^0-9]/g,'').trim();\nif (!cuit || cuit.length < 10) return [{ json: { valido: false, error: 'CUIT inválido' } }];\nreturn [{ json: { valido: true, cuit } }];"
+      },
+      "name": "Validar CUIT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "id": "val-cuit"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {}
+        }
+      },
+      "name": "Válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "id": "if-valido"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: $('Validar CUIT').item.json.error }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        900,
+        480
+      ],
+      "id": "resp-error"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.id, e.razon_social, e.cuit, e.estado, e.email_contacto, e.rubro FROM empresas e WHERE REPLACE(REPLACE(e.cuit, '-', ''), ' ', '') = '{{ $('Validar CUIT').first().json.cuit }}' AND e.fecha_baja IS NULL LIMIT 1",
+        "options": {}
+      },
+      "name": "DB Buscar empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ],
+      "id": "db-empresa",
+      "credentials": {
+        "postgres": {
+          "id": "jU23dQDvog8hgIN5",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const empresa = $input.first()?.json;\nif (!empresa || !empresa.id) return [{ json: { encontrada: false } }];\nreturn [{ json: { encontrada: true, empresa } }];"
+      },
+      "name": "Empresa existe?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "id": "check-empresa"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.encontrada }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {}
+        }
+      },
+      "name": "Encontrada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        300
+      ],
+      "id": "if-encontrada"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: 'CUIT no registrado en el sistema' }) }}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "No encontrada",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        480
+      ],
+      "id": "resp-404"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT d.id, d.estado, d.fecha_emision::text, d.fecha_vencimiento::text, d.archivo_nombre, d.notas, d.motivo_rechazo, td.nombre AS tipo_documento, td.es_obligatorio, td.tiene_vencimiento, r.nombre AS recurso_nombre, r.tipo AS recurso_tipo FROM documentos d JOIN tipos_documento td ON td.id = d.tipo_documento_id LEFT JOIN recursos r ON r.id = d.recurso_id WHERE d.empresa_id = '{{ $('Empresa existe?').first().json.empresa.id }}' ORDER BY td.orden, d.created_at DESC",
+        "options": {}
+      },
+      "name": "DB Documentos empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        300
+      ],
+      "id": "db-docs",
+      "credentials": {
+        "postgres": {
+          "id": "jU23dQDvog8hgIN5",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH reglas AS (\n  SELECT DISTINCT t.id, t.nombre\n  FROM dc_reglas_documentos r\n  JOIN tipos_documento t ON t.id = r.tipo_documento_id\n  WHERE r.activo = true\n    AND r.obligatorio = true\n    AND r.aplica_a = 'empresa'\n    AND t.activo = true\n    AND r.rubro = '{{ ($('Existe17').first().json.empresa.rubro || '').replace(/'/g, \"''\") }}'\n),\nfallback AS (\n  SELECT t.id, t.nombre\n  FROM tipos_documento t\n  WHERE t.activo = true AND t.es_obligatorio = true AND t.aplica_a_empresa = true\n),\nbase AS (\n  SELECT * FROM reglas\n  UNION\n  SELECT * FROM fallback\n  WHERE (SELECT COUNT(*) FROM reglas) = 0\n)\nSELECT DISTINCT b.id, b.nombre\nFROM base b\nWHERE b.id NOT IN (\n  SELECT DISTINCT d.tipo_documento_id\n  FROM documentos d\n  WHERE d.empresa_id = '{{ $(\"Existe17\").first().json.empresa.id }}'\n    AND d.estado IN ('aprobado','presentado')\n)\nORDER BY b.nombre",
+        "options": {}
+      },
+      "name": "DB Docs faltantes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        160
+      ],
+      "id": "db-faltantes",
+      "credentials": {
+        "postgres": {
+          "id": "jU23dQDvog8hgIN5",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const empresa = $('Empresa existe?').first().json.empresa;\nconst docs = $('DB Documentos empresa').all().map(r => r.json);\nconst faltantes = $('DB Docs faltantes').all().map(r => r.json);\nconst aprobados = docs.filter(d => d.estado === 'aprobado').length;\nconst total = docs.filter(d => d.estado !== 'rechazado').length;\nconst puntaje = total === 0 ? 0 : Math.round(100 * aprobados / total);\nreturn [{ json: { success: true, empresa, documentos: docs, faltantes, resumen: { aprobados, pendientes: docs.filter(d=>d.estado==='presentado').length, vencidos: docs.filter(d=>d.estado==='vencido').length, rechazados: docs.filter(d=>d.estado==='rechazado').length, total, puntaje } } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "name": "Armar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        300
+      ],
+      "id": "armar-resp"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder portal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        300
+      ],
+      "id": "resp-portal"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { ok: true } }];"
+      },
+      "name": "Unificar17",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        420
+      ],
+      "id": "unificar17"
+    }
+  ],
+  "connections": {
+    "Webhook POST /portal-login": {
+      "main": [
+        [
+          {
+            "node": "Validar CUIT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar CUIT": {
+      "main": [
+        [
+          {
+            "node": "Válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Válido?": {
+      "main": [
+        [
+          {
+            "node": "DB Buscar empresa",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Buscar empresa": {
+      "main": [
+        [
+          {
+            "node": "Empresa existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empresa existe?": {
+      "main": [
+        [
+          {
+            "node": "Encontrada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encontrada?": {
+      "main": [
+        [
+          {
+            "node": "DB Docs faltantes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No encontrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Docs faltantes": {
+      "main": [
+        [
+          {
+            "node": "DB Documentos empresa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Documentos empresa": {
+      "main": [
+        [
+          {
+            "node": "Armar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder portal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Faltantes": {
+      "main": [
+        [
+          {
+            "node": "Unificar17",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unificar17": {
+      "main": [
+        [
+          {
+            "node": "DB Docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

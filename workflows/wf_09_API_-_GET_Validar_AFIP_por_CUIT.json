@@ -1,0 +1,102 @@
+{
+  "name": "API - GET Validar AFIP por CUIT",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "afip",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook GET /afip",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "afip-validar"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $input.first().json.query || {};\nconst cuit = (q.cuit || '').toString().trim();\nconst limpio = cuit.replace(/-/g,'');\nconst formateado = limpio.length===11 ? `${limpio.slice(0,2)}-${limpio.slice(2,10)}-${limpio.slice(10)}` : cuit;\n\nif (!cuit) return [{ json:{valid:false, error:'Parametro cuit requerido. Usar: /webhook/afip?cuit=20330954052'} }];\nif (limpio.length!==11 || !/^\\d{11}$/.test(limpio)) {\n  return [{ json:{valid:false, error:'CUIT invalido. Debe tener 11 digitos numericos.'} }];\n}\n\n// Digito verificador\nconst pesos = [5,4,3,2,7,6,5,4,3,2];\nlet suma = 0;\nfor (let i=0; i<10; i++) suma += parseInt(limpio[i]) * pesos[i];\nconst resto = suma % 11;\nconst dvEsperado = resto === 0 ? 0 : (resto === 1 ? -1 : 11 - resto);\nconst checksumValido = dvEsperado === parseInt(limpio[10]);\n\nconst prefijo = parseInt(limpio.slice(0,2));\nlet tipoCuit = 'desconocido';\nif ([20,23,24,27].includes(prefijo)) tipoCuit = 'persona_fisica';\nelse if ([30,33,34].includes(prefijo)) tipoCuit = 'persona_juridica';\n\nreturn [{ json:{valid:true, cuit:formateado, cuit_limpio:limpio, checksum_valido:checksumValido, tipo_cuit:tipoCuit} }];"
+      },
+      "name": "Validar CUIT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [{ "leftValue": "={{ $json.valid }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        }
+      },
+      "name": "\u00bfV\u00e1lido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: $('Validar CUIT').item.json.error }) }}",
+        "options": { "responseCode": 400, "responseHeaders": { "entries": [{ "name": "Access-Control-Allow-Origin", "value": "*" }] } }
+      },
+      "name": "Responder error CUIT",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 460]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.id, e.razon_social, e.cuit, e.estado, e.email_contacto, e.fecha_alta, COUNT(d.id) FILTER (WHERE d.estado='aprobado') AS docs_aprobados, COUNT(d.id) AS docs_total, CASE WHEN COUNT(d.id)=0 THEN 0 ELSE ROUND(100.0*COUNT(d.id) FILTER (WHERE d.estado='aprobado')/COUNT(d.id),1) END AS cumplimiento FROM empresas e LEFT JOIN documentos d ON d.empresa_id=e.id WHERE e.cuit='{{ $('Validar CUIT').item.json.cuit }}' GROUP BY e.id",
+        "options": {}
+      },
+      "name": "PostgreSQL - Buscar CUIT local",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [900, 260],
+      "credentials": { "postgres": { "name": "PostgreSQL n8n" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// CONSULTA AFIP via Afip SDK\n// Para activar agregar en docker-compose.yml (seccion n8n > environment):\n//\n//   AFIP_CUIT: '20XXXXXXXXX'           <- CUIT de tu organismo\n//   AFIP_ACCESS_TOKEN: 'xxx'           <- Token de app.afipsdk.com\n//   AFIP_CERT: '-----BEGIN CERT...'   <- Contenido .crt (\\n como \\\\n)\n//   AFIP_KEY: '-----BEGIN RSA...'     <- Contenido .key (\\n como \\\\n)\n//   AFIP_PRODUCTION: 'true'            <- 'false' = homologacion AFIP\n// ============================================================\n\nconst cuitData = $('Validar CUIT').first().json;\n\nconst AFIP_CUIT         = process.env.AFIP_CUIT         || '';\nconst AFIP_ACCESS_TOKEN = process.env.AFIP_ACCESS_TOKEN || '';\nconst AFIP_CERT         = process.env.AFIP_CERT         || '';\nconst AFIP_KEY          = process.env.AFIP_KEY          || '';\nconst AFIP_PRODUCTION   = process.env.AFIP_PRODUCTION   === 'true';\n\n// Sin credenciales: devolver solo datos locales (modo sin certificado)\nif (!AFIP_CUIT || !AFIP_ACCESS_TOKEN) {\n  return [{ json: {\n    afipResult: null,\n    afipError: 'Certificado ARCA no configurado. Agregar AFIP_CUIT y AFIP_ACCESS_TOKEN en docker-compose.yml.',\n    modoLocal: true\n  }}];\n}\n\nlet afipResult = null;\nlet afipError  = null;\n\ntry {\n  const Afip = require('/home/node/node_modules/@afipsdk/afip.js').default\n            || require('/home/node/node_modules/@afipsdk/afip.js');\n\n  const config = {\n    CUIT:         parseInt(AFIP_CUIT),\n    access_token: AFIP_ACCESS_TOKEN,\n    production:   AFIP_PRODUCTION\n  };\n\n  if (AFIP_CERT && AFIP_KEY) {\n    config.cert = AFIP_CERT.replace(/\\\\n/g, '\\n');\n    config.key  = AFIP_KEY.replace(/\\\\n/g, '\\n');\n  }\n\n  const afip    = new Afip(config);\n  const persona = await afip.RegisterScopeThirteen.getTaxpayerDetails(\n    parseInt(cuitData.cuit_limpio)\n  );\n\n  if (persona && (persona.idPersona || persona.razonSocial || persona.apellido)) {\n    const domFiscal = (persona.domicilio || [])\n      .filter(d => d.tipoDomicilio === 'FISCAL')\n      .map(d => [d.direccion, d.localidad, d.descripcionProvincia].filter(Boolean).join(', '))\n      .join(' | ');\n\n    afipResult = {\n      cuit:                cuitData.cuit,\n      razon_social:        persona.razonSocial || `${persona.apellido||''} ${persona.nombre||''}`.trim(),\n      tipo_persona:        persona.tipoPersona || '—',\n      estado_clave:        persona.estadoClave || 'ACTIVO',\n      tipo_clave:          persona.tipoClave   || '—',\n      domicilio_fiscal:    domFiscal           || '—',\n      activo:              (persona.estadoClave||'ACTIVO').toUpperCase() === 'ACTIVO',\n      forma_juridica:      persona.formaJuridica              || null,\n      fecha_inscripcion:   persona.fechaInscripcion           || null,\n      actividad_principal: persona.descripcionActividadPrincipal || null,\n      fuente:              'AFIP ARCA ws_sr_padron_a13',\n      consultado_en:       new Date().toISOString()\n    };\n  } else {\n    afipError = 'CUIT no encontrado en AFIP';\n  }\n} catch(e) {\n  afipError = 'Error AFIP: ' + e.message;\n}\n\nreturn [{ json: { afipResult, afipError, modoLocal: false } }];"
+      },
+      "name": "Consultar AFIP SDK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cuitData  = $('Validar CUIT').first().json;\nconst localRows = $('PostgreSQL - Buscar CUIT local').all();\nconst sdkData   = $input.first().json;\n\n// n8n Postgres devuelve {success:true} cuando no hay filas\nconst row   = localRows.length > 0 ? localRows[0].json : null;\nconst local = (row && row.id) ? row : null;\n\nconst afip      = sdkData.afipResult;\nconst afipError = sdkData.afipError;\n\nconst nombre = afip?.razon_social || local?.razon_social || cuitData.cuit;\n\nreturn [{\n  json: {\n    success:         true,\n    cuit:            cuitData.cuit,\n    nombre:          nombre,\n    formato_valido:  cuitData.valid,\n    checksum_valido: cuitData.checksum_valido,\n    tipo_cuit:       cuitData.tipo_cuit,\n    en_sistema:      local !== null,\n    datos_sistema:   local,\n    afip_disponible: afip !== null,\n    afip_error:      afipError || null,\n    afip:            afip,\n    modo_local:      sdkData.modoLocal || false,\n    consultado_en:   new Date().toISOString()\n  }\n}];"
+      },
+      "name": "Combinar resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": { "responseHeaders": { "entries": [{ "name": "Access-Control-Allow-Origin", "value": "*" }, { "name": "Content-Type", "value": "application/json" }] } }
+      },
+      "name": "Responder con resultado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1560, 260]
+    }
+  ],
+  "connections": {
+    "Webhook GET /afip":              { "main": [[{ "node": "Validar CUIT",                  "type": "main", "index": 0 }]] },
+    "Validar CUIT":                   { "main": [[{ "node": "\u00bfV\u00e1lido?",            "type": "main", "index": 0 }]] },
+    "\u00bfV\u00e1lido?":             { "main": [[{ "node": "PostgreSQL - Buscar CUIT local", "type": "main", "index": 0 }], [{ "node": "Responder error CUIT", "type": "main", "index": 0 }]] },
+    "PostgreSQL - Buscar CUIT local": { "main": [[{ "node": "Consultar AFIP SDK",            "type": "main", "index": 0 }]] },
+    "Consultar AFIP SDK":             { "main": [[{ "node": "Combinar resultado",             "type": "main", "index": 0 }]] },
+    "Combinar resultado":             { "main": [[{ "node": "Responder con resultado",        "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "instanceId": "doccontrol" }
+}

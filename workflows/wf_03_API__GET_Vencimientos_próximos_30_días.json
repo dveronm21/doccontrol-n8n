@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "instanceId": "doccontrol"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "vencimientos",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook GET /vencimientos",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "vencimientos-list"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT d.id, e.razon_social, e.cuit, r.nombre AS recurso_nombre, r.tipo AS recurso_tipo, td.nombre AS tipo_documento, d.fecha_vencimiento, (d.fecha_vencimiento - CURRENT_DATE) AS dias_restantes, d.estado, d.alerta_enviada, d.archivo_nombre FROM documentos d JOIN empresas e ON e.id = d.empresa_id JOIN tipos_documento td ON td.id = d.tipo_documento_id LEFT JOIN recursos r ON r.id = d.recurso_id WHERE d.fecha_vencimiento IS NOT NULL AND d.fecha_vencimiento BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days' AND d.estado NOT IN ('vencido', 'rechazado') ORDER BY d.fecha_vencimiento ASC",
+        "options": {}
+      },
+      "name": "PostgreSQL - Vencimientos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "PostgreSQL n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst criticos = rows.filter(r => r.json.dias_restantes <= 7).length;\nconst urgentes = rows.filter(r => r.json.dias_restantes > 7 && r.json.dias_restantes <= 15).length;\nconst proximos = rows.filter(r => r.json.dias_restantes > 15).length;\n\nreturn [{\n  json: {\n    success: true,\n    resumen: { criticos, urgentes, proximos, total: rows.length },\n    data: rows.map(r => r.json)\n  }\n}];"
+      },
+      "name": "Formatear vencimientos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Responder HTTP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook GET /vencimientos": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL - Vencimientos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL - Vencimientos": {
+      "main": [
+        [
+          {
+            "node": "Formatear vencimientos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear vencimientos": {
+      "main": [
+        [
+          {
+            "node": "Responder HTTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-06T00:00:00.000Z",
+  "versionId": "1",
+  "name": "API - GET Vencimientos próximos 30 días"
+}

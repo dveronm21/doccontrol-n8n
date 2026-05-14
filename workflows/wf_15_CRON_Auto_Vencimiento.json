@@ -1,0 +1,130 @@
+{
+  "name": "CRON - Auto Vencimiento Documentos",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 1 * * *" }]
+        }
+      },
+      "name": "CRON 1AM diario",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "id": "cron-auto-vencimiento"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE documentos SET estado = 'vencido', updated_at = NOW() WHERE fecha_vencimiento IS NOT NULL AND fecha_vencimiento < CURRENT_DATE AND estado NOT IN ('vencido', 'rechazado') RETURNING id, empresa_id, tipo_documento_id, fecha_vencimiento::text, estado",
+        "options": {}
+      },
+      "name": "Marcar vencidos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "id": "pg-marcar-vencidos",
+      "credentials": {
+        "postgres": { "id": "jU23dQDvog8hgIN5", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst count = rows.length;\nif (count === 0) return [{ json: { hubo_vencidos: false, count: 0 } }];\nconst empresas = [...new Set(rows.map(r => r.json.empresa_id))];\nreturn [{ json: { hubo_vencidos: true, count, empresa_ids: empresas, detalle: rows.map(r => r.json) } }];"
+      },
+      "name": "Evaluar resultados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "id": "evaluar-resultados"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.hubo_vencidos }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and",
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" }
+        }
+      },
+      "name": "Hay vencidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300],
+      "id": "hay-vencidos"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.razon_social, COUNT(d.id) as docs_vencidos FROM documentos d JOIN empresas e ON e.id = d.empresa_id WHERE d.empresa_id = ANY(ARRAY[{{ $('Evaluar resultados').first().json.empresa_ids.map(id => \"'\" + id + \"'\").join(',') }}]::uuid[]) AND d.estado = 'vencido' AND d.updated_at >= NOW() - INTERVAL '5 minutes' GROUP BY e.razon_social ORDER BY docs_vencidos DESC",
+        "options": {}
+      },
+      "name": "Detalle por empresa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1120, 220],
+      "id": "detalle-empresa",
+      "credentials": {
+        "postgres": { "id": "jU23dQDvog8hgIN5", "name": "Postgres account" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const resumen = $input.all().map(r => r.json);\nconst total = $('Evaluar resultados').first().json.count;\nconst lineas = resumen.map(r => `• ${r.razon_social}: ${r.docs_vencidos} doc(s)`).join('\\n');\nconst msg = `⚠️ *DocControl — Documentos Vencidos*\\n\\n` +\n  `Se marcaron *${total} documento(s)* como VENCIDO hoy:\\n\\n${lineas}\\n\\n` +\n  `_Notificar a las empresas afectadas._`;\nreturn [{ json: { mensaje: msg } }];"
+      },
+      "name": "Armar mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 220],
+      "id": "armar-mensaje"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.mensaje }}",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "name": "Telegram — Alerta vencidos",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1560, 220],
+      "id": "telegram-alerta",
+      "credentials": {
+        "telegramApi": { "name": "Telegram Bot" }
+      }
+    }
+  ],
+  "connections": {
+    "CRON 1AM diario": {
+      "main": [[{ "node": "Marcar vencidos", "type": "main", "index": 0 }]]
+    },
+    "Marcar vencidos": {
+      "main": [[{ "node": "Evaluar resultados", "type": "main", "index": 0 }]]
+    },
+    "Evaluar resultados": {
+      "main": [[{ "node": "Hay vencidos?", "type": "main", "index": 0 }]]
+    },
+    "Hay vencidos?": {
+      "main": [
+        [{ "node": "Detalle por empresa", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Detalle por empresa": {
+      "main": [[{ "node": "Armar mensaje", "type": "main", "index": 0 }]]
+    },
+    "Armar mensaje": {
+      "main": [[{ "node": "Telegram — Alerta vencidos", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  }
+}
